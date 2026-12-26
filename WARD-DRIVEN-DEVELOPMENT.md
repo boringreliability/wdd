@@ -155,7 +155,7 @@ A completed Ward is locked by default. But reality sometimes demands reopening. 
 - Write a new spec explaining what changed and why
 - Write new tests that cover the gap
 - Go through the full Red → Approved → Gold → Complete cycle
-- Update CONTEXT.md with the reopening rationale
+- Keep the reopening rationale in the ward and leave CONTEXT.md unchanged
 
 Reopening is not failure — it's the methodology working as intended. The point is that it happens through the Ward process, not through opportunistic patching.
 

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { reviewGate } from "../commands/review.js";
 import { parseFrontmatter } from "../frontmatter.js";
 import { isStatus, type Status } from "./status.js";
 import { extractSection, hasHeading } from "./section.js";
@@ -83,6 +84,11 @@ export function listInFlightWards(projectDir: string, epic?: string): InFlightWa
     if (epic !== undefined && !matchesEpic(entry.frontmatter, entry.file, epic)) continue;
 
     const resolvedEpic = resolveEpic(entry.frontmatter, entry.file);
+    let blocked=isBlocked(entry.status, statuses.get(entry.graphId), statuses);
+    if(!blocked && entry.status==="planned" && entry.file.epicFromPath) {
+      try {reviewGate(projectDir, entry.file.filePath, "red");}
+      catch {blocked=true;}
+    }
     result.push({
       id: formatFrontmatterDisplayWardId(
         Number(entry.frontmatter.ward),
@@ -92,7 +98,7 @@ export function listInFlightWards(projectDir: string, epic?: string): InFlightWa
       name: typeof entry.frontmatter.name === "string" ? entry.frontmatter.name : "",
       epic: resolvedEpic,
       status: entry.status,
-      blocked: isBlocked(entry.status, statuses.get(entry.graphId), statuses),
+      blocked,
     });
   }
 
@@ -119,10 +125,10 @@ export function formatWorkingMemory(wards: readonly InFlightWard[], epic?: strin
 
   lines.push("");
   lines.push("Next:");
-  if (wards.length === 0) {
+  const next=wards.find(w=>!w.blocked);
+  if (!next) {
     lines.push("  (none)");
   } else {
-    const next = wards[0];
     lines.push(`  ${next.id}  ${next.status}   ${next.name}`);
   }
 

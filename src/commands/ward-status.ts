@@ -1,3 +1,4 @@
+import { reviewGate, recordRejection } from "./review.js";
 import fs from "node:fs";
 import { parseFrontmatter, serializeFrontmatter } from "../frontmatter.js";
 import { type Status, VALID_TRANSITIONS } from "../utils/status.js";
@@ -24,6 +25,11 @@ export async function updateWardStatus(
     );
   }
 
+  const delegated = reviewGate(projectDir, filePath, target);
+  if (delegated && target === "red" && currentStatus !== "planned") {
+    if(feedback) recordRejection(projectDir,filePath,feedback);
+    frontmatter.review_round = Number(frontmatter.review_round ?? 0) + 1;
+  }
   frontmatter.status = target;
 
   if (target === "complete") {
@@ -31,7 +37,7 @@ export async function updateWardStatus(
   }
 
   let updatedBody = body;
-  if (currentStatus === "gold" && target === "red" && feedback) {
+  if (!delegated && currentStatus === "gold" && target === "red" && feedback) {
     updatedBody =
       body.trimEnd() +
       `\n\n## Rejection — ${todayIso()}\n${feedback}\n`;

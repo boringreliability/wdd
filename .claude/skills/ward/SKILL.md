@@ -5,7 +5,25 @@ description: "Continue working on the current WDD Ward. Checks ward status and f
 
 # /ward — Continue Current Ward
 
-Run `wdd session` to find the current ward and its status, then follow the appropriate flow:
+## Delegated Review and parallel work
+
+Start with `wdd session --ward <id>`. Treat CONTEXT.md as read-only.
+Use `wdd handoff <id> --agent <name> --note "next action"` for one current
+note. Use separate worktrees. Never interpret a handoff as approval.
+
+Only for a delegated epic with a signed owner mandate, follow this path
+instead of the default human checkpoints below. Stay within the approved
+paths. Set ward status red, commit failing tests, run `wdd review run <id> red` and ask the designated
+Red reviewer to inspect the failure and sign with `wdd review sign <id> red "reason"`.
+Advance to approved and gold, implement and commit. Repeat run and sign for gold
+with a different reviewer. Never sign your own implementation or use another
+role's key. Require the real smoke check and all mandatory checks. Run
+`wdd complete <id> --parallel` after verification. Leave integration and
+acceptance to the owner. Escalate scope changes or missing evidence.
+
+## Default human review
+
+Use the following steps for non-delegated wards:
 
 ## planned — Start Red phase
 1. Run `wdd ward status <id> red`
@@ -20,14 +38,20 @@ Run `wdd session` to find the current ward and its status, then follow the appro
 ## approved — Start Gold phase
 1. Run `wdd ward status <id> gold`
 2. Implement until all tests pass
-3. Present implementation to user
-4. ⏸️ **STOP — Wait for explicit approval. Do NOT proceed.**
+3. Read the `## Manual Smoke Test` section from the ward file
+4. **Spin up the solution** (build, npm link, dev server, etc.) per the Setup subsection
+5. **Provide the exact Steps as copy-pasteable commands to the user** and wait for them to run
+6. Present implementation results AND smoke test outcome to user
+7. ⏸️ **STOP — Wait for explicit approval of BOTH automated tests AND smoke test. Do NOT proceed.**
 
 ## gold — Implementation done, awaiting approval
 1. Run the tests. If failing, fix implementation (not tests).
-2. Present results to user
-3. ⏸️ **STOP — Wait for explicit approval. Do NOT proceed.**
-4. When approved: run `wdd complete <id>` and follow its output
+2. Run the Manual Smoke Test from the ward file if not already done in approved-phase
+3. Present results to user — automated tests + smoke test outcome
+4. ⏸️ **STOP — Wait for explicit approval. Do NOT proceed.**
+5. When approved: run `wdd complete <id>` and follow its output
+
+**The Manual Smoke Test is mandatory before Gold approval. Automated tests prove functions work — the smoke test proves the human can use the result.**
 
 ## complete — Ward is done
 - Tell user this ward is complete
@@ -37,4 +61,4 @@ Run `wdd session` to find the current ward and its status, then follow the appro
 - Show what the ward depends on
 - Suggest resolving the blocker
 
-**NEVER skip a checkpoint. NEVER proceed without the user saying "approved" or "godkendt".**
+**In default mode NEVER skip a checkpoint. NEVER proceed without the user saying "approved" or "godkendt".**

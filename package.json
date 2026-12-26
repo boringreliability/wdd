@@ -12,6 +12,7 @@
   "files": [
     "dist",
     "README.md",
+    "DELEGATED-REVIEW.md",
     "LICENSE"
   ],
   "engines": {

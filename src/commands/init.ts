@@ -76,6 +76,7 @@ export async function initProject(
 
 ## Active Constraints
 - {Things that must remain true for every future Ward}
+- Keep this file read-only during ward work. Use wdd handoff for current notes.
 
 ## Known Blockers
 - (none)

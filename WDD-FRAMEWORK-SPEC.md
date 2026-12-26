@@ -36,7 +36,10 @@ Specs, context, and status files are **living documents** that update as the pro
 
 ### 1.4 Human Is Architect
 
-The framework enforces human approval gates. AI proposes, human approves. AI implements, human verifies. The framework makes it easy to be the architect and hard to accidentally delegate architecture to AI.
+Human checkpoints are the default. An owner may sign a scoped epic mandate
+for [Delegated Review](DELEGATED-REVIEW.md). Only then may separate reviewers
+approve Red and Gold with evidence. The owner accepts the integrated epic.
+The human transition table below describes the default mode.
 
 ### 1.5 Git Native
 
@@ -49,7 +52,7 @@ AI-assisted projects have three distinct memory needs. WDD addresses each with a
 | Layer | File | Analogy | Update Frequency |
 |-------|------|---------|-----------------|
 | **Constitutional memory** | `PROJECT.md` | Identity, principles, invariants | Rarely — only when architecture changes fundamentally |
-| **Working memory** | `CONTEXT.md` | Active state, current constraints, next steps | Every Ward completion — condensed, size-limited |
+| **Working memory** | `wdd session` | Ward states, constraints and handoffs | Derived on demand |
 | **Long-term memory** | `memory/` | Decisions, learnings, historical snapshots | Accumulated over project lifetime — searchable, never in active context |
 
 This separation prevents the two classic failures: context files that grow into unreadable swamps, and historical rationale that vanishes into chat logs.
@@ -69,7 +72,7 @@ Every WDD artifact must be both human-readable (markdown) and machine-parseable 
 ```
 .wdd/
 ├── PROJECT.md              # Project identity, goals, architecture overview
-├── CONTEXT.md              # Living context — current state only (size-limited)
+├── CONTEXT.md              # Owner-reviewed invariants only
 ├── BACKLOG.md              # Versioned backlog with prioritized items
 ├── PROGRESS.md             # Auto-generated progress dashboard (never hand-edit)
 ├── config.json             # Minimal project config
@@ -152,61 +155,18 @@ Created once at project start. Rarely modified.
 
 **Note:** PROJECT.md contains stable principles and boundaries, not timestamped decisions. Individual architectural decisions with rationale and consequences live in `memory/decisions/`. This avoids duplicate bookkeeping — PROJECT.md says "what we believe," memory/decisions/ says "when and why we decided it."
 
-### 3.2 CONTEXT.md — The Living Brain
+### 3.2 CONTEXT.md — active constraints
 
-**This is the most important file in the framework.** It replaces conversation history as the source of truth. Updated after every Ward completion.
+Keep only durable invariants under `## Active Constraints`. Every agent reads
+this file. During ordinary ward work it is read-only. Propose a separate,
+owner-reviewed edit only when a rule for future work changes. Replace
+obsolete constraints. The 200-line and 8 KiB limits remain in force.
 
-```markdown
-# Context — {Project Name}
-
-## Last Updated
-Ward {N} completed — {date}
-
-## Current State
-{What exists right now. What works. What's tested.}
-
-## Architecture Decisions Made
-| Decision | Rationale | Ward |
-|----------|-----------|------|
-| ECS with SOA layout | Cache-friendly iteration for 100K+ entities | Ward 1 |
-| Zero-copy display list | Avoid memcpy on 60fps render path | Ward 7 |
-| {decision} | {why} | {when} |
-
-## Active Constraints
-{Things the AI must remember across all future Wards}
-- {e.g., "tick() must never contain vertical-specific logic"}
-- {e.g., "All colors are owned by TypeScript theme objects"}
-
-## Key Metrics
-| Metric | Value | Ward |
-|--------|-------|------|
-| Rust tests | 169 | Ward 21 |
-| TS tests | 87 | Ward 22 |
-| FPS | 120 | Ward 24 |
-
-## Known Limitations
-{Brief list with references to BACKLOG.md items}
-
-## What Comes Next
-{The next 1-3 Wards and why they're prioritized}
-```
-
-**Update rules:**
-- CONTEXT.md is updated at the END of each Ward, not during
-- The completing AI proposes an update, the human approves it
-- Previous context is revised and condensed — not accumulated endlessly
-- If a session spans multiple Wards, update after each one
-
-**Size discipline (critical):**
-- CONTEXT.md must stay under **200 lines / 8KB**. This is a hard limit.
-- When CONTEXT.md approaches the limit, historical content is moved to `memory/`:
-  - Architecture decisions → `memory/decisions/{date}-{slug}.md`
-  - Lessons learned → `memory/learnings/{date}-{slug}.md`
-  - Full context snapshot → `memory/snapshots/ward-{NNN}-complete.md`
-- CONTEXT.md retains only: current state, active constraints, current metrics, next steps
-- The `wdd complete` command handles this automatically: snapshot → condense → verify size
-
-Without size discipline, CONTEXT.md becomes an "undead encyclopedia" that no AI reads properly.
+Use `wdd session --ward <id>` to derive current work. Ward status belongs in
+the ward. Each agent can replace one short handoff per open ward. Tests and
+approvals live in reviews. Keep architecture decisions in memory/decisions
+and history in Git. For old logbooks, archive the original in memory/snapshots
+before extracting durable rules. Upgrades must preserve user content.
 
 ### 3.5 Memory System (Long-Term, File-Based)
 
@@ -559,28 +519,20 @@ These are heuristics, not laws. The true measure is cognitive and architectural 
 
 AI tools have limited context windows. Long projects span multiple sessions. Context is lost between sessions unless explicitly preserved.
 
-### 7.2 The Solution: CONTEXT.md + CLAUDE.md
+### 7.2 Parallel sessions
 
-At the **end of each session**, the AI proposes an update to CONTEXT.md that captures:
-- What was accomplished
-- What decisions were made
-- What the current state is
-- What comes next
-
-At the **start of each session**, the AI reads:
-1. `.wdd/PROJECT.md` — what is this project?
-2. `.wdd/CONTEXT.md` — where are we?
-3. `.wdd/PROGRESS.md` — what's done?
-4. The current Ward spec — what are we doing now?
-
-This gives the AI full context in 4 file reads, regardless of how many sessions have elapsed.
+Start with `wdd session --ward <id>`. Pass `--worktrees` to include notes
+from other trusted linked checkouts. When handing off work, replace the
+current note with `wdd handoff <id> --agent <name> --note "next step"`.
+A handoff carries no approval authority. Run `wdd complete <id> --parallel`
+on parallel branches. The integrator runs `wdd progress` after merging.
 
 ### 7.3 Tool-Specific Bootstrap Files
 
 For Claude Code:
 ```markdown
 # .wdd/CLAUDE.md
-Read .wdd/CONTEXT.md and .wdd/PROGRESS.md before starting any work.
+Run wdd session --ward <id> before starting work. Keep CONTEXT.md read-only.
 Follow the Ward-Driven Development methodology.
 Current Ward: {N}. Read .wdd/wards/ward-{NNN}.md for spec.
 Do not modify completed Wards without explicit human approval.
@@ -816,23 +768,23 @@ Use this skill when the user asks to:
 ### Start Session
 1. Read .wdd/PROJECT.md
 2. Read .wdd/CONTEXT.md
-3. Read .wdd/PROGRESS.md
-4. Find first non-complete Ward
+3. Run wdd session --ward <id>
+4. Confirm the assigned Ward
 5. Read that Ward's spec
 6. Present summary to user
 
 ### Complete Ward
 1. Verify all tests pass (run test command from config.json)
 2. Update Ward status to Complete
-3. Propose CONTEXT.md update
-4. Regenerate PROGRESS.md
+3. Leave CONTEXT.md unchanged
+4. Regenerate PROGRESS.md once during integration
 5. Suggest next Ward
 
 ## Critical Rules
 - NEVER modify a Complete ward without human approval
-- ALWAYS update CONTEXT.md after completing a Ward
+- Keep CONTEXT.md read-only during ward work
 - ALWAYS include a must-not list in Ward specs
-- NEVER skip the human approval gate between Red and Gold
+- Require human approval or a signed delegated review at each gate
 - Read .wdd/CONTEXT.md at the start of every session
 ```
 
@@ -891,7 +843,7 @@ boringreliability.dev/wdd — methodology docs, examples, case study (vcore).
 WDD is successful if:
 
 1. A developer can start a new project with `wdd init` and have structure in 30 seconds
-2. An AI tool can read `.wdd/CONTEXT.md` and have full project context in one file
+2. An AI tool can obtain the current project context from `wdd session`
 3. Architecture violations are detected early, localized, and corrected through the Ward workflow rather than silently spreading
 4. Context survives across sessions without loss — CONTEXT.md + memory/ provides full continuity
 5. The methodology works identically with Claude Code, Cursor, or any other AI tool

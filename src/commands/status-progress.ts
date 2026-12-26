@@ -7,7 +7,7 @@ export function printStatus(projectDir: string): string {
   if (!fs.existsSync(progressPath)) {
     throw new Error("PROGRESS.md not found. Run 'wdd progress' to generate it.");
   }
-  return fs.readFileSync(progressPath, "utf-8");
+  return regenerateProgress(projectDir);
 }
 
 export function runProgress(projectDir: string): void {

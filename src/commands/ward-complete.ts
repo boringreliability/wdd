@@ -1,3 +1,4 @@
+import { isDelegated } from "./review.js";
 import fs from "node:fs";
 import path from "node:path";
 import { updateWardStatus } from "./ward-status.js";
@@ -26,7 +27,8 @@ export interface CompleteResult {
 
 export async function completeWard(
   projectDir: string,
-  wardId: number | string
+  wardId: number | string,
+  parallel = false
 ): Promise<CompleteResult> {
   const parsed = parseWardId(wardId);
   if (!parsed) {
@@ -46,11 +48,16 @@ export async function completeWard(
 
   const steps: string[] = [];
 
+  const delegated = isDelegated(projectDir,wardPath);
+  await updateWardStatus(projectDir, wardId, "complete");
+  steps.push(`Ward ${wardId}: gold → complete`);
+
   const contextPath = path.join(projectDir, ".wdd", "CONTEXT.md");
   if (fs.existsSync(contextPath)) {
     const snapshotDir = path.join(projectDir, ".wdd", "memory", "snapshots");
     fs.mkdirSync(snapshotDir, { recursive: true });
-    const snapshotBase = parsed.epic ? `${parsed.epic}-${padded}` : padded;
+    const epic = parsed.epic ?? (path.dirname(wardPath)===path.join(projectDir,".wdd","wards") ? null : path.basename(path.dirname(wardPath)));
+    const snapshotBase = epic ? `${epic}-${padded}` : padded;
     const snapshotPath = path.join(snapshotDir, `ward-${snapshotBase}-complete.md`);
     fs.writeFileSync(snapshotPath, fs.readFileSync(contextPath, "utf-8"));
     steps.push(`Snapshot CONTEXT.md → memory/snapshots/ward-${snapshotBase}-complete.md`);
@@ -58,24 +65,26 @@ export async function completeWard(
     steps.push("Snapshot skipped — CONTEXT.md not found");
   }
 
-  await updateWardStatus(projectDir, wardId, "complete");
-  steps.push(`Ward ${wardId}: gold → complete`);
-
-  const progressPath = path.join(projectDir, ".wdd", "PROGRESS.md");
-  fs.writeFileSync(progressPath, regenerateProgress(projectDir));
-  steps.push("Regenerated PROGRESS.md");
+  if (parallel || delegated) {
+    steps.push("Parallel completion. Integrator runs wdd progress after merge.");
+  } else {
+    const progressPath = path.join(projectDir, ".wdd", "PROGRESS.md");
+    fs.writeFileSync(progressPath, regenerateProgress(projectDir));
+    steps.push("Regenerated PROGRESS.md");
+  }
 
   const wardName = frontmatter.name as string;
-  steps.push(`→ Remember to commit: git add .wdd/ && git commit -m "Ward ${wardId} complete: ${wardName}"`);
+  steps.push(parallel || delegated ? "Commit only this ward, its review records and snapshot." :
+    `→ Remember to commit: git add .wdd/ && git commit -m "Ward ${wardId} complete: ${wardName}"`);
 
   steps.push(
     `Working memory is generated — do not append a diary to CONTEXT.md.\n` +
-      `If this Ward created a lasting invariant, add one bullet under Active Constraints.\n` +
+      `Keep Active Constraints read-only during ward work. Propose changes to the owner.\n` +
       `Run: wdd validate`
   );
 
   const smokeTest = extractSection(body, "Manual Smoke Test");
-  if (smokeTest) {
+  if (smokeTest && !delegated) {
     const indented = smokeTest.split("\n").map((l) => `    ${l}`).join("\n");
     steps.push(`📋 Manual Smoke Test (replay before declaring complete next time):\n${indented}`);
   }

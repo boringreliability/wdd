@@ -1,3 +1,4 @@
+import { reviewGate } from "./review.js";
 import fs from "node:fs";
 import path from "node:path";
 import { parseFrontmatter } from "../frontmatter.js";
@@ -7,6 +8,7 @@ import {
   frontmatterEpicForWard,
   listWardFiles,
   normalizeWardId,
+  parseWardId,
   resolveWardFile,
 } from "../utils/ward-id.js";
 
@@ -18,6 +20,7 @@ export interface WardNode {
   status: Status;
   dependencies: WardId[];
   dependents: WardId[];
+  reviewBlock?: string;
 }
 
 export type WardGraph = Map<WardId, WardNode>;
@@ -81,6 +84,16 @@ export function buildDependencyGraph(projectDir: string): WardGraph {
     });
   }
 
+  // Only surface eligible delegated work to schedulers. No checks are executed here.
+  for (const node of graph.values()) {
+    if (node.status!=="planned" || !parseWardId(node.id)?.epic) continue;
+    try {
+      reviewGate(projectDir,resolveWardFile(projectDir,node.id),"red");
+    } catch (error) {
+      node.reviewBlock = String(error);
+    }
+  }
+
   // Second pass: reverse-index dependencies
   for (const node of graph.values()) {
     for (const dep of node.dependencies) {
@@ -98,7 +111,7 @@ export function buildDependencyGraph(projectDir: string): WardGraph {
 export function findReadyWards(graph: WardGraph): WardNode[] {
   const ready: WardNode[] = [];
   for (const node of graph.values()) {
-    if (node.status !== "planned") continue;
+    if (node.status !== "planned" || node.reviewBlock) continue;
     const allDepsComplete = node.dependencies.every((dep) => {
       const depNode = graph.get(dep);
       return depNode?.status === "complete";
@@ -304,6 +317,7 @@ export function renderReadyList(graph: WardGraph): string {
     const incomplete = w.dependencies
       .filter((d) => graph.get(d)?.status !== "complete")
       .map(formatForDisplay);
+    if (w.reviewBlock) incomplete.push(w.reviewBlock);
     lines.push(`  ${formatForDisplay(w.id)} ${w.name} — waits for: ${incomplete.join(", ")}`);
   }
 

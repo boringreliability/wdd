@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import { handoff } from "./commands/handoff.js";
+import { reviewCommand } from "./commands/review.js";
 import { initProject } from "./commands/init.js";
 import { createWard } from "./commands/ward-create.js";
 import { updateWardStatus } from "./commands/ward-status.js";
@@ -77,9 +79,16 @@ Commands:
   ward create         Create a new Ward
   ward status         Update Ward status (IDs look like core-001)
   ward reopen         Reopen a completed Ward
-  complete            Complete a Ward (step-by-step)
+  complete            Complete a Ward [--parallel]
   epic create         Create a new Epic
-  session             Assemble context for AI consumption [--epic <slug>]
+  epic approve|accept <slug>  Sign a delegated mandate or integrated result
+  review verify <slug>  Check signed epic acceptance at integration
+  review keygen       Create an external signing key, print its public key
+  review run <ward> red|gold  Record mandatory checks for independent review
+  review sign <ward> red|gold <note>  Sign the recorded evidence
+  review run <slug> integration  Collect evidence for human acceptance
+  session             Assemble context [--epic <slug>] [--ward <id>] [--worktrees]
+  handoff <id> --agent <name> --note <text>  Replace your current note
   status              Show progress dashboard
   progress            Regenerate PROGRESS.md
   validate            Check structure and invariants
@@ -169,7 +178,16 @@ async function main(): Promise<void> {
       await handleWard();
       break;
     }
+    case "review": {
+      if (["approve","accept"].includes(args[1])) throw new Error("Use wdd epic approve|accept <slug>");
+      await reviewCommand(process.cwd(),args.slice(1));
+      break;
+    }
     case "epic": {
+      if (["approve","accept"].includes(args[1])) {
+        await reviewCommand(process.cwd(),args.slice(1));
+        break;
+      }
       const sub = args[1];
       switch (sub) {
         case "create": {
@@ -211,10 +229,16 @@ async function main(): Promise<void> {
       }
       break;
     }
+    case "handoff": {
+      handoff(process.cwd(),args[1],getFlag("agent") ?? "",getFlag("note") ?? "");
+      break;
+    }
     case "session": {
       const output = assembleSession(process.cwd(), {
         clock: clockFromEnv(),
         epic: getFlag("epic"),
+        ward: getFlag("ward"),
+        worktrees: hasFlag("worktrees"),
       });
       process.stdout.write(output);
       break;
@@ -279,7 +303,7 @@ async function main(): Promise<void> {
       if (!wardId) {
         throw new Error("Usage: wdd complete <epic-slug>-NNN");
       }
-      await completeWard(process.cwd(), wardId);
+      await completeWard(process.cwd(), wardId,hasFlag("parallel"));
       break;
     }
     case "api": {

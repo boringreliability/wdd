@@ -1,3 +1,4 @@
+import { isDelegated } from "./review.js";
 import fs from "node:fs";
 import path from "node:path";
 import { parseFrontmatter, serializeFrontmatter } from "../frontmatter.js";
@@ -24,6 +25,7 @@ export async function reopenWard(
 
   const originalFilename = wardFilename(parsed.num, parsed.revision);
   const originalPath = resolveWardFile(projectDir, wardId);
+  if(isDelegated(projectDir,originalPath)) throw new Error("Use a new owner-approved epic for delegated fixes.");
   const targetDir = path.dirname(originalPath);
 
   const original = parseFrontmatter(fs.readFileSync(originalPath, "utf-8"));

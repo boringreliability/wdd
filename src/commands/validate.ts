@@ -1,3 +1,4 @@
+import { reviewGate } from "./review.js";
 import fs from "node:fs";
 import path from "node:path";
 import { parseFrontmatter } from "../frontmatter.js";
@@ -128,6 +129,11 @@ function validateWardFrontmatter(wddDir: string, errors: string[]): void {
       }
     }
 
+    try {
+      reviewGate(path.dirname(wddDir), file.filePath, String(frontmatter.status), true);
+    } catch (error) {
+      errors.push(file.relativePath + ": " + String(error));
+    }
     const status = frontmatter.status;
     if (status !== undefined && status !== null && !isStatus(status)) {
       errors.push(`${file.relativePath}: invalid status '${status}'`);

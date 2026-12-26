@@ -2,8 +2,10 @@
 
 A control system for AI-assisted software construction. WDD enforces a
 test-first, file-based workflow where every unit of work — a **Ward** — moves
-through explicit **Red → Gold → Complete** states with human approval at each
-transition.
+through explicit **Red → Gold → Complete** states. Human review is the default.
+[Delegated Review](DELEGATED-REVIEW.md) lets the owner approve an epic and
+assign independent Red and Gold reviewers. A ward needs signed evidence,
+including a passing smoke check, before completion.
 
 It is designed for pair-coding with LLMs (Claude, Cursor, Copilot): the
 filesystem is the contract, the CLI is the referee.
@@ -39,9 +41,8 @@ wdd init --name "my-project"
 wdd epic create "Core" --slug core
 wdd ward create "First feature" --epic core --tests 3
 wdd ward status core-001 red
-wdd ward status core-001 red_approved
+wdd ward status core-001 approved
 wdd ward status core-001 gold
-wdd ward status core-001 gold_approved
 wdd complete core-001
 ```
 
@@ -51,6 +52,33 @@ diff, and grep.
 Ward IDs are scoped by epic slug. The first Ward in `core` is `core-001`, and
 the first Ward in another epic can also be `001` without conflicting on a
 parallel branch.
+
+## Working in parallel
+
+Keep `.wdd/CONTEXT.md` read-only during ward work. It holds durable constraints.
+Store decisions in memory/decisions and leave test evidence in reviews.
+Each agent replaces its own latest note for an open ward. A note is
+limited to 600 characters and disappears from sessions when the ward closes.
+
+~~~sh
+wdd session --ward core-001
+wdd handoff core-001 --agent codex --note "Reproduce the boundary case before changing arithmetic"
+wdd session --epic core --worktrees
+wdd complete core-001 --parallel
+~~~
+
+Handoffs live under `.wdd/handoffs/<ward>/<agent>.json`. Use one agent ID
+per writer. Only request `--worktrees` for trusted linked Git worktrees.
+It includes their notes, including uncommitted notes, with branch labels.
+Notes carry no authority. The current checkout owns status and decisions.
+Session and status read progress from wards. The integrator runs
+`wdd progress` once after merging. Delegated completion automatically
+defers that shared write.
+
+For an existing context diary, save the original under memory/snapshots
+and retain only durable rules under `## Active Constraints`. Upgrades leave
+existing user files untouched. Refresh generated agent instructions with
+`wdd bootstrap` after reviewing any local customizations.
 
 ## Commands
 
@@ -62,7 +90,10 @@ parallel branch.
 | `wdd ward reopen <id>` | Reopen a completed Ward as revision |
 | `wdd complete <id>` | Step-by-step Ward completion |
 | `wdd epic create <name>` | Create a new Epic (group of Wards) |
-| `wdd session` | Assemble context bundle for AI consumption |
+| `wdd session [--epic slug] [--ward id] [--worktrees]` | Assemble a working view |
+| `wdd handoff <id> --agent <name> --note <text>` | Replace one agent’s latest note |
+| `wdd epic approve/accept <slug>` | Sign the mandate or integrated result |
+| `wdd review` | Generate a key, collect evidence, sign a review or verify acceptance |
 | `wdd status` | Progress dashboard |
 | `wdd progress` | Regenerate `PROGRESS.md` |
 | `wdd validate` | Check structure and invariants |

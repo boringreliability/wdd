@@ -41,8 +41,8 @@ async function run(
 ): Promise<{ stdout: string; stderr: string; code: number }> {
   try {
     const { stdout, stderr } = await execFileAsync(
-      "npx",
-      ["tsx", CLI, ...args],
+      process.execPath,
+      ["--import", import.meta.resolve("tsx"), CLI, ...args],
       { cwd, env: { ...process.env, NODE_NO_WARNINGS: "1" } }
     );
     return { stdout, stderr, code: 0 };

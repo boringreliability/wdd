@@ -577,7 +577,9 @@ describe("Ward 019: validate integration", () => {
 `
     );
 
-    // Inject clock to make STALE-001 stale
+    // Pin both ends of the interval. This fixture uses the mtime fallback.
+    const opened = new Date("2026-10-01T00:00:00Z");
+    fs.utimesSync(path.join(tmpDir, ".wdd", "BACKLOG.md"), opened, opened);
     const fakeNow = new Date("2026-12-31T00:00:00Z");
     const fakeClock = () => fakeNow;
 

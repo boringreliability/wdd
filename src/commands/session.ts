@@ -1,3 +1,5 @@
+import { renderHandoffs } from "./handoff.js";
+import { regenerateProgress } from "./ward-complete.js";
 import fs from "node:fs";
 import path from "node:path";
 import { parseFrontmatter } from "../frontmatter.js";
@@ -25,6 +27,8 @@ import {
 export interface SessionOptions {
   clock?: Clock;
   epic?: string;
+  ward?: string;
+  worktrees?: boolean;
 }
 
 export type SectionHandler = (projectDir: string, opts: SessionOptions) => string;
@@ -92,21 +96,23 @@ function renderContext(projectDir: string): string {
 }
 
 function renderWorkingMemory(projectDir: string, opts: SessionOptions): string {
-  const wards = listInFlightWards(projectDir, opts.epic);
-  return `═══ WORKING MEMORY ═══\n${formatWorkingMemory(wards, opts.epic)}`;
+  const wards = listInFlightWards(projectDir, opts.epic).filter(w=>!opts.ward || w.id===opts.ward);
+  return `═══ WORKING MEMORY ═══\n${formatWorkingMemory(wards, opts.epic)}` + renderHandoffs(projectDir,opts);
 }
 
 function renderProgress(projectDir: string): string {
   const file = path.join(projectDir, ".wdd", "PROGRESS.md");
   if (!fs.existsSync(file)) return "";
-  return `═══ PROGRESS ═══\n${fs.readFileSync(file, "utf-8").trim()}`;
+  return `═══ PROGRESS ═══\n${regenerateProgress(projectDir).trim()}`;
 }
 
 function renderPlanned(projectDir: string, opts: SessionOptions): string {
   const clock = opts.clock ?? defaultClock;
   const graph = buildDependencyGraph(projectDir);
-  const ready = findReadyWards(graph);
-  const planned = findPlannedWards(graph);
+  const selected = (w: {id:string}) =>
+    (!opts.epic || w.id.replace(/-\d{3}[a-z]?$/, "")===opts.epic) && (!opts.ward || formatId(w.id)===opts.ward);
+  const ready = findReadyWards(graph).filter(selected);
+  const planned = findPlannedWards(graph).filter(selected);
   const readyIds = new Set(ready.map((w) => w.id));
   const blocked = planned.filter((w) => !readyIds.has(w.id));
 
@@ -159,10 +165,11 @@ function renderExports(projectDir: string): string {
 
 function renderCurrentWard(projectDir: string, opts: SessionOptions): string {
   const wddDir = path.join(projectDir, ".wdd");
-  const currentWard = findCurrentWard(wddDir, opts.epic);
+  const currentWard = findCurrentWard(wddDir, opts.epic,opts.ward);
   if (currentWard) {
     return `═══ CURRENT WARD: ${currentWard.id} — ${currentWard.name} ═══\n${currentWard.content.trim()}`;
   }
+  if (opts.ward) throw new Error("No matching open Ward: "+opts.ward);
   return "═══ All Wards complete ═══";
 }
 
@@ -172,7 +179,7 @@ interface CurrentWard {
   content: string;
 }
 
-function findCurrentWard(wddDir: string, epic?: string): CurrentWard | null {
+function findCurrentWard(wddDir: string, epic?: string, ward?:string): CurrentWard | null {
   const wardsDir = path.join(wddDir, "wards");
   if (!fs.existsSync(wardsDir)) return null;
 
@@ -186,6 +193,7 @@ function findCurrentWard(wddDir: string, epic?: string): CurrentWard | null {
     if (epic !== undefined && !matchesEpic(frontmatter, file, epic)) continue;
 
     const resolvedEpic = resolveEpic(frontmatter, file);
+    if(ward && ward!==formatFrontmatterDisplayWardId(Number(frontmatter.ward),frontmatter.revision,resolvedEpic||null)) continue;
     return {
       id: formatFrontmatterDisplayWardId(
         frontmatter.ward as number,
