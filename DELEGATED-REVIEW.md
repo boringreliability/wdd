@@ -3,10 +3,87 @@
 An owner approves the scope of an epic once. A designated author writes
 tests and implements the ward. Two other agents decide whether Red and
 Gold meet that scope. The owner accepts the integrated result. The ordinary
-human workflow remains the default. This is a local Git protocol. It does
-not start agents, approve pull requests, merge branches or publish a release.
+human workflow remains the default. This is a local Git protocol. It
+only invokes reviewer adapters on explicit request. It cannot approve pull requests, merge branches or publish a release.
 
-## Trust and setup
+## Recorded decisions on a shared computer
+
+Use this option when you trust the people and programs sharing the checkout
+and want separate review decisions without managing identity keys. It works
+under one account. The receipts identify a declared role, evidence digest,
+revision, time and rationale. Someone who can rewrite the records can
+impersonate any participant, including the owner. Use signed reviews when
+you need authenticated provenance.
+
+Keep `review_mode: delegated`. Add this top-level field alongside `wards`
+and `integration` in the plan below, before owner approval.
+
+~~~json
+{
+  "approval": {
+    "mode": "recorded",
+    "owner": "dennis",
+    "reviewers": {
+      "peer": ["python3", "reviewer.py", "peer"],
+      "qa": ["python3", "reviewer.py", "qa"]
+    }
+  }
+}
+~~~
+
+Supply your own trusted adapters. Each invocation receives one JSON object on
+stdin with id, phase, reviewer, commit, evidence digest, round, spec, plan,
+scoped Git diff and checks (name, exit and decoded JSON). It must exit zero
+and write a JSON decision such as
+`{"decision":"approve","reason":"The CLI failed on the missing executable."}`
+or `{"decision":"reject","reason":"The test never invokes the public CLI."}`.
+Reject malformed, incomplete or suspicious material. Adapters run from the
+checkout with host permissions. Inspect commands, diff, test details and
+provider data handling before authorizing them. WDD strips its two signing
+variables but does not sandbox commands or redact project data.
+
+~~~sh
+# Owner approves the exact committed plan. Commit the new mandate and receipt.
+wdd epic approve demo --as dennis
+# Author starts Red, writes tests and commits them.
+wdd ward status demo-001 red
+# After committing the failing tests and status
+wdd review run demo-001 red
+wdd review request demo-001 red
+# Only after approval on that commit
+wdd ward status demo-001 approved
+wdd ward status demo-001 gold
+# Implement. Commit code, lifecycle changes and Red records.
+wdd review run demo-001 gold
+wdd review request demo-001 gold
+wdd complete demo-001 --parallel
+# Commit completion, integrate and commit regenerated progress.
+wdd review run demo integration
+# The owner inspects the final result.
+wdd epic accept demo --as dennis
+# Commit acceptance, then check internal consistency.
+wdd review verify demo --recorded
+~~~
+
+Stop on a nonzero exit. A rejection saves the reason and closes that round.
+Use `wdd ward status demo-001 red --feedback "reason"` to start another round.
+A failed command or malformed response leaves approval pending. The reviewer
+can retry against unchanged evidence. A request never advances ward status
+by itself. WDD enforces distinct lowercase role names within each ward.
+
+For agents operating their own terminals, omit the entire `reviewers` field.
+The designated reviewer inspects the evidence and runs
+`wdd review record demo-001 red --as peer "reason"` or
+`wdd review record demo-001 gold --as qa "reason"`. Configured adapters
+disable this manual route. Never run owner commands on the owner's behalf.
+
+## Signed decisions
+
+Omitting `approval` preserves the signed protocol. Missing keys cannot
+activate recorded mode. Keep existing signed mandates and verification jobs
+unchanged. Use a new epic to change the approval method after a mandate.
+
+### Trust and setup
 
 Use a trusted WDD build and full Git history. Set `WDD_REVIEW_TRUST` to an
 absolute path outside the checkout containing the trusted public keys. Each
@@ -102,7 +179,7 @@ exit zero, exercise at least one case, and report zero skips and failures.
 A smoke check should run the public entry point and verify its observable
 output. A count cannot establish the quality of a test.
 
-## Run one epic
+## Run one signed epic
 
 Commands below are split between roles. Use the same reviewed revision
 for collection, signing and transition. Transfer reports and signatures

@@ -4,8 +4,10 @@ A control system for AI-assisted software construction. WDD enforces a
 test-first, file-based workflow where every unit of work — a **Ward** — moves
 through explicit **Red → Gold → Complete** states. Human review is the default.
 [Delegated Review](DELEGATED-REVIEW.md) lets the owner approve an epic and
-assign independent Red and Gold reviewers. A ward needs signed evidence,
-including a passing smoke check, before completion.
+assign independent Red and Gold reviewers. Signed evidence is the default for
+delegation. Teams sharing one account can opt into recorded reviews without
+keys. Both modes require passing smoke checks and owner acceptance of the epic.
+Recorded names carry no identity guarantee.
 
 It is designed for pair-coding with LLMs (Claude, Cursor, Copilot): the
 filesystem is the contract, the CLI is the referee.
@@ -93,7 +95,7 @@ existing user files untouched. Refresh generated agent instructions with
 | `wdd session [--epic slug] [--ward id] [--worktrees]` | Assemble a working view |
 | `wdd handoff <id> --agent <name> --note <text>` | Replace one agent’s latest note |
 | `wdd epic approve/accept <slug>` | Sign the mandate or integrated result |
-| `wdd review` | Generate a key, collect evidence, sign a review or verify acceptance |
+| `wdd review` | Collect evidence, request agent decisions, record or sign reviews and check acceptance |
 | `wdd status` | Progress dashboard |
 | `wdd progress` | Regenerate `PROGRESS.md` |
 | `wdd validate` | Check structure and invariants |

@@ -11,7 +11,7 @@ import { updateWardStatus } from "./commands/ward-status.js";
 import { completeWard } from "./commands/ward-complete.js";
 import { validateProject } from "./commands/validate.js";
 
-async function setup(t: import("node:test").TestContext) {
+async function setup(t: import("node:test").TestContext, recorded = false) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "delegated-"));
   const root = path.join(temp, "project");
   fs.mkdirSync(root);
@@ -39,18 +39,20 @@ async function setup(t: import("node:test").TestContext) {
   put(ward, read(ward).replace('status: "planned"', "status: planned\nreview_mode: delegated"));
   put(".wdd/epics/demo.md", "---\nepic: demo\nreview_mode: delegated\n---\nGoal");
   const keys: Record<string, string> = {};
-  for (const id of ["owner", "writer", "peer", "qa"]) {
+  if (!recorded) for (const id of ["owner", "writer", "peer", "qa"]) {
     const pair = generateKeyPairSync("ed25519");
     keys[id] = pair.publicKey.export({ format: "der", type: "spki" }).toString("base64");
     put("../" + id, pair.privateKey.export({ format: "pem", type: "pkcs8" }));
   }
-  process.env.WDD_REVIEW_TRUST = path.join(temp, "trust.json");
-  put("../trust.json", {
+  if (!recorded) process.env.WDD_REVIEW_TRUST = path.join(temp, "trust.json");
+  else { delete process.env.WDD_REVIEW_TRUST; delete process.env.WDD_REVIEW_KEY; }
+  if (!recorded) put("../trust.json", {
     owner: keys.owner,
     agents: { writer: keys.writer, peer: keys.peer, qa: keys.qa },
   });
   const cmd = (name: string) => [process.execPath, "runner.cjs", name];
   const policy = {
+    ...(recorded ? { approval: { mode: "recorded", owner: "dennis" } } : {}),
     integration: cmd("integration"),
     wards: {
       "demo-001": {
@@ -86,14 +88,15 @@ async function setup(t: import("node:test").TestContext) {
   const id = "demo-001";
   const status = (s: string) => updateWardStatus(root, "1", s);
   const invoke = async (actor: string, ...args: string[]) => {
-    process.env.WDD_REVIEW_KEY = path.join(temp, actor);
+    if (!recorded) process.env.WDD_REVIEW_KEY = path.join(temp, actor);
     const { reviewCommand } = await import("./commands/review.js");
     return reviewCommand(root, args);
   };
-  const approve = () => invoke("owner", "approve", "demo");
+  const approve = () => invoke("owner", "approve", "demo", ...(recorded ? ["--as", "dennis"] : []));
   const run = (phase: string) => invoke("writer", "run", id, phase);
   const sign = (actor: string, phase: string) =>
-    invoke(actor, "sign", id, phase, "checked expected behavior");
+    recorded ? invoke(actor, "record", id, phase, "--as", actor, "checked expected behavior")
+      : invoke(actor, "sign", id, phase, "checked expected behavior");
   const red = async () => {
     await approve();
     await status("red");
@@ -249,4 +252,134 @@ test("the scheduler waits for an owner mandate and detects a replaced reviewer k
   });
   assert.deepEqual(ready(), []);
   await assert.rejects(f.status("red"), /identity list/);
+});
+
+test("recorded epic completes without keys and keeps both owner decisions", async (t) => {
+  const f = await setup(t, true);
+  await assert.rejects(f.status("red"), /mandate/);
+  await assert.rejects(f.invoke("writer", "approve", "demo", "--as", "writer"), /dennis/);
+  await f.gold();
+  await f.run("gold");
+  await assert.rejects(completeWard(f.root, "demo-001"), /missing approval/);
+  await assert.rejects(f.sign("peer", "gold"), /qa/);
+  await f.sign("qa", "gold");
+  await completeWard(f.root, "demo-001");
+  f.commit();
+  await f.invoke("writer", "run", "demo", "integration");
+  await assert.rejects(f.invoke("qa", "accept", "demo", "--as", "qa"), /dennis/);
+  await f.invoke("owner", "accept", "demo", "--as", "dennis");
+  f.commit();
+  await assert.rejects(f.invoke("writer", "verify", "demo"), /--recorded/);
+  await f.invoke("writer", "verify", "demo", "--recorded");
+  assert.deepEqual(validateProject(f.root).errors, []);
+  await assert.rejects(f.invoke("writer", "run", "demo", "integration"), /accepted/);
+  assert.equal(fs.readdirSync(path.join(f.root, ".wdd/reviews/demo")).some(x => x.endsWith(".sig")), false);
+});
+
+test("recorded approvals require the assigned reviewer, reason and unchanged evidence", async (t) => {
+  const f = await setup(t, true);
+  await f.approve();
+  await f.status("red");
+  f.put("spec", "assert");
+  f.commit();
+  await f.run("red");
+  await assert.rejects(f.status("approved"), /missing approval/);
+  await assert.rejects(f.sign("writer", "red"), /peer/);
+  await assert.rejects(f.invoke("peer", "record", "demo-001", "red", "--as", "peer", " "), /note/);
+  await assert.rejects(f.invoke("peer", "sign", "demo-001", "red", "reason"), /record/);
+  await f.sign("peer", "red");
+  const file = ".wdd/reviews/demo/demo-001.red.json";
+  const record = JSON.parse(f.read(file + ".approval.json"));
+  assert.equal(record.actor, "peer");
+  assert.equal(record.commit, JSON.parse(f.read(file)).commit);
+  await assert.rejects(f.sign("peer", "red"), /already/);
+  f.put(file, f.read(file).replace("missing behavior", "missing behavior altered"));
+  await assert.rejects(f.status("approved"), /invalid approval/);
+});
+
+test("signed plans never fall back to recorded approvals, even without keys", async (t) => {
+  const f = await setup(t);
+  await f.approve();
+  await assert.rejects(f.invoke("peer", "record", "demo-001", "red", "--as", "peer", "ok"), /sign/);
+  delete process.env.WDD_REVIEW_TRUST;
+  await assert.rejects(f.status("red"), /WDD_REVIEW_TRUST/);
+  f.put(f.config, { ...f.policy, approval: { mode: "recorded", owner: "dennis" } });
+  await assert.rejects(f.status("red"), /mode|approval/);
+});
+
+test("recorded plan rejects overlapping roles, mode typos and scope drift", async (t) => {
+  const f = await setup(t, true);
+  for (const approval of [{mode:"record",owner:"dennis"}, {mode:"recorded",owner:"peer"}]) {
+    f.put(f.config, { ...f.policy, approval });
+    f.commit();
+    await assert.rejects(f.approve(), /mode|distinct/);
+  }
+  f.put(f.config, f.policy);
+  f.commit();
+  await f.approve();
+  f.policy.wards["demo-001"].gold = "another";
+  f.put(f.config, f.policy);
+  await assert.rejects(f.status("red"), /changed since approval/);
+});
+
+test("recorded Gold rejects changed tests, missing checks, stale commits and skips", async (t) => {
+  const f = await setup(t, true);
+  await f.gold("skip");
+  await assert.rejects(f.run("gold"), /smoke/);
+  await assert.rejects(f.sign("qa", "gold"), /smoke/);
+  f.put("app", "ok");
+  f.commit();
+  await f.run("gold");
+  f.put("app", "change");
+  f.commit();
+  await assert.rejects(f.sign("qa", "gold"), /stale/);
+  f.put("spec", "weakened");
+  f.commit();
+  await f.run("gold");
+  await assert.rejects(f.sign("qa", "gold"), /reviewed tests/);
+});
+
+test("configured reviewers decide via stdin, without author-supplied approvals", async (t) => {
+  const f = await setup(t, true);
+  const cmd = [process.execPath, "agent.cjs"];
+  f.put(f.config, { ...f.policy, approval: {mode:"recorded",owner:"dennis",
+    reviewers: {peer:[...cmd,"peer"],qa:[...cmd,"qa"]}} });
+  f.put("agent.cjs", `
+    const packet=JSON.parse(require("fs").readFileSync(0,"utf8"));
+    if (packet.reviewer!==process.argv[2] || !packet.diff.includes("assert") ||
+        !packet.spec.includes("demo") || !packet.checks.length) process.exit(1);
+    const v=process.env.FIXTURE_DECISION || "approve";
+    if (v==="edit") require("fs").appendFileSync(".wdd/reviews/demo/demo-001.red.json"," ");
+    console.log(JSON.stringify({decision:v==="edit"?"approve":v,reason:"checked expected behavior"}));
+  `);
+  f.commit();
+  await f.approve();
+  await f.status("red");
+  f.put("spec", "assert");
+  f.commit();
+  await f.run("red");
+  const request = (phase: string) => f.invoke("writer","request","demo-001",phase);
+  await assert.rejects(f.sign("peer","red"), /request/);
+  process.env.FIXTURE_DECISION="maybe";
+  await assert.rejects(request("red"), /decision/);
+  process.env.FIXTURE_DECISION="edit";
+  await assert.rejects(request("red"), /changed/);
+  await assert.rejects(f.status("approved"), /missing approval/);
+  delete process.env.FIXTURE_DECISION;
+  await request("red");
+  await f.status("approved");
+  await f.status("gold");
+  f.put("app","ok");
+  f.commit();
+  await f.run("gold");
+  process.env.FIXTURE_DECISION="reject";
+  await assert.rejects(request("gold"), /checked expected behavior/);
+  await assert.rejects(f.status("complete"), /missing approval/);
+  delete process.env.FIXTURE_DECISION;
+  await assert.rejects(request("gold"), /rejected/);
+  await updateWardStatus(f.root,"demo-001","red","reviewer rejected Gold");
+  f.put("spec","assert again");
+  f.put("app","missing");
+  f.commit();
+  await assert.rejects(f.status("approved"), /missing red/);
 });
