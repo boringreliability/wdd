@@ -1,0 +1,24 @@
+{
+  "id": "delivery-002",
+  "phase": "red",
+  "round": 0,
+  "commit": "5fd69d1d68452f45469ccec26ba2be7547c27b7e",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T13:42:56.731Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-002"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":0,\"failed\":2,\"skipped\":0,\"detail\":\"RED_DELIVERY_ACCEPTANCE integration report binds tree and authorized route before owner signs, an invalid target cannot enter an owner mandate\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nintegration report binds tree and authorized route before owner signs RED_DELIVERY_ACCEPTANCE integration must carry tree and grant\n+ actual - expected\n\n+ undefined\n- {\n-   grant: {\n-     action: 'release',\n-     epicBranch: 'epic',\n-     main: 'main',\n-     policy: 'after_acceptance',\n-     repository: 'team/project',\n-     source: 'epic',\n-     target: 'main',\n-     version: 1\n-   },\n-   tree: 'a51ea5c151a9fa62a974c647c093d3e02fe97d5a'\n- }\n\nan invalid target cannot enter an owner mandate Missing expected rejection: RED_DELIVERY_ACCEPTANCE invalid route\n"
+    }
+  ]
+}

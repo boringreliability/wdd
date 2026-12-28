@@ -8,6 +8,7 @@ dependencies: ["delivery-001"]
 layer: "typescript"
 estimated_tests: 10
 completed: null
+review_round: 1
 ---
 
 # delivery-002 · Accepted content and immutable evidence

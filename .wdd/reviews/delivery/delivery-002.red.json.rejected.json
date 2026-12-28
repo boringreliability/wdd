@@ -1,0 +1,10 @@
+{
+  "reviewer": "opus",
+  "commit": "5fd69d1d68452f45469ccec26ba2be7547c27b7e",
+  "evidence": "59ea6341734e30418d658a92117e7b7d06c2ce59e7a7afa24631e11cd162e288",
+  "time": "2026-12-28T13:43:37.597Z",
+  "reason": "De to RED_DELIVERY_ACCEPTANCE-assertions er reelle og fejler på den manglende adfærd (binding af tree/grant i integrationsrapporten og afvisning af ugyldigt target), og scope er overholdt. Men testene dækker ikke flere eksplicitte og sikkerhedskritiske krav i specen: (1) Manglende binding: ingen test bruger et mandat uden delivery og viser, at verifyDelivery afviser det. Kun config={} afprøves, selv om fixture allerede har en delivery-parameter. (2) Legacy-evidens: ingen test viser, at ældre evidens uden binding fortsat kan verificeres historisk uden at give merge-autoritet. (3) Ny accept må ikke slette den gamle: der testes kun, at en gentaget accept på samme commit afvises. Forløbet med ændret leverance, frisk integration, ny ejerbeslutning og bevaret tidligere rapport og kvittering mangler. Assertion med git show på det gamle commit beviser det ikke, da commit-objektet er uforanderligt uanset implementeringen. (4) Signed mode: kun den positive smoke-test dækker signed. Redigeret rapport eller signatur og blandede modes afprøves kun fra recorded mode. (5) Mutationsløkken bruger assert.throws uden fejlmønster og uden positiv kontrol. Fra anden iteration er HEAD detached, mens epic stadig peger på første mutations commit, så en implementering, der kontrollerer source-branchen, kan kaste af den grund. Sletning, rename, executable bit, symlink samt ændret rapport og kvittering kan dermed bestå uden at være kontrolleret. Tilføj en kontrol, hvor det umuterede baseline-commit godkendes under samme branch-tilstand, og nulstil epic for hver mutation eller match på den specifikke fejlårsag. (6) Historikudskiftning, fx et amended eller genskabt integrationscommit med samme tree, er ikke testet; kun ændring efterfulgt af revert er dækket.",
+  "categories": [
+    "insufficient_coverage"
+  ]
+}

@@ -47,7 +47,7 @@ export async function fixture(t:TestContext, signed=false, delivery:unknown=rout
   put("check.cjs",`const ok=require('fs').existsSync('app');
     console.log(JSON.stringify({passed:+ok,failed:+!ok,skipped:0,detail:ok?'present':'missing'}));process.exitCode=+!ok;`);
   const cmd=[process.execPath,"check.cjs"];
-  put(".wdd/epics/demo.review.json",{delivery,
+  put(".wdd/epics/demo.review.json",{delivery:delivery===null?undefined:delivery,
     ...(!signed?{approval:{mode:"recorded",owner:"dennis"}}:{}),
     integration:cmd,wards:{"demo-001":{author:"writer",red:"peer",gold:"qa",files:["app"],tests:["spec"],
       failure:"missing",checks:{test:cmd,negative:cmd,smoke:cmd,regression:cmd}}}});
