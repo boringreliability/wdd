@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 import { authorizeDelivery } from "./delivery-policy.js";
-import { reviewedIntegration } from "./review.js";
+import { reviewedIntegration, integrationFiles } from "./review.js";
 
 function ensure(value: unknown, detail: string): asserts value {
   if (!value) throw Error("Delivery acceptance: " + detail);
@@ -42,7 +42,15 @@ export function verifyDelivery(
   ensure(plan.delivery, "missing delivery binding");
   const config = JSON.parse(files.get(".wdd/config.json")?.toString() || "null");
   const grant = authorizeDelivery(trusted, config, plan.delivery, request);
-  const name = ".wdd/reviews/" + epic + "/" + epic + ".integration.json";
+  // Include each merge parent. A final-tree comparison misses edit/revert
+  // sequences. Disable rename detection so moving evidence is a deletion.
+  const protectedPaths=["*.integration.json","*.approval.json","*.receipt.json","*.sig"]
+    .map(pattern=>":(glob).wdd/reviews/**/"+pattern);
+  ensure(!str("log","--full-history","--diff-merges=separate","--no-renames",
+    "--diff-filter=DMT","--format=%H","--name-only",head,"--",...protectedPaths),
+    "immutable historical evidence changed");
+  const folder=".wdd/reviews/"+epic;
+  const name=folder+"/"+integrationFiles(join(root,folder),epic).latest;
   const evidence = files.get(name);
   ensure(evidence, "missing report");
   const integration = JSON.parse(evidence.toString()).commit;

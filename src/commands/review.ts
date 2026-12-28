@@ -193,6 +193,17 @@ function wardSpec(source: string) {
   return JSON.stringify([frontmatter, body]);
 }
 
+// Appending a report gives each new owner decision a distinct signed subject.
+// Old projects and first integrations retain the original filename.
+export function integrationFiles(folder:string, slug:string) {
+  const pattern=new RegExp("^"+slug+"(?:[.]([1-9][0-9]*))?[.]integration[.]json$");
+  const names=fs.existsSync(folder)?fs.readdirSync(folder).filter(n=>pattern.test(n)):[];
+  const base=slug+".integration.json";
+  const ordered=names.map((_,i)=>i?slug+"."+i+".integration.json":base);
+  requireThat(ordered.every(n=>names.includes(n)),"missing integration history");
+  return { latest:ordered.at(-1)??base, next:names.length?slug+"."+names.length+".integration.json":base };
+}
+
 class Review {
   readonly root: string;
   readonly slug: string;
@@ -434,6 +445,8 @@ class Review {
     return Number(round);
   }
   filename(id: string, phase: Phase, round = this.round(id, phase)) {
+    if (phase==="integration" && this.delivery)
+      return path.join(this.folder,integrationFiles(this.folder,id).latest);
     return path.join(this.folder, id + (round ? "." + round : "") + "." + phase + ".json");
   }
   commands(id: string, phase: Phase) {
@@ -686,16 +699,29 @@ class Review {
     const m = this.mandate(),
       commit = this.head();
     this.scope(m.base, commit);
-    requireThat(
-      !fs.existsSync(this.approvalPath(this.filename(this.slug, "integration"))),
-      "epic already accepted",
-    );
+    const previous=this.filename(this.slug,"integration");
+    let file=this.filename(id,phase);
+    if(fs.existsSync(this.approvalPath(previous))){
+      requireThat(phase==="integration" && this.delivery?.action==="release","epic already accepted");
+      const prior=this.check(this.slug,"integration",false);
+      requireThat(prior.commit!==commit,"epic already accepted at this revision");
+      for(const saved of [previous,this.approvalPath(previous)]){
+        const relative=path.relative(this.root,saved);
+        requireThat(git(this.root,"show",commit+":"+relative)===read(saved),"commit prior acceptance first");
+      }
+      file=path.join(this.folder,integrationFiles(this.folder,this.slug).next);
+    }
+    if(this.delivery && phase==="integration"){
+      requireThat(!fs.existsSync(file+".sig") && !fs.existsSync(file+".approval.json"),
+        "existing integration receipt");
+      requireThat(!git(this.root,"ls-tree",commit,"--",path.relative(this.root,file)),
+        "cannot overwrite committed evidence");
+    }
     if (phase === "integration") this.allComplete(commit);
     else {
       requireThat(this.state(id).status === phase, "ward must be in " + phase);
       if (phase === "gold") this.check(id, "red", false);
     }
-    const file = this.filename(id, phase);
     requireThat(!fs.existsSync(this.approvalPath(file)), "already approved for this round");
     requireThat(!fs.existsSync(file + ".rejected.json"), "review rejected, start a new Red round");
     const run: Run = {
