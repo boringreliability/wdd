@@ -70,3 +70,28 @@ test("no hidden provider or model invocation for local delivery or remote denial
     assert.ok(!fs.existsSync(resolve(h.dir,"called")));
   }finally{process.env.PATH=old;}
 });
+
+import {fresh} from "./delivery-cli-test.test.js";
+test("owner can recover a separately repaired exact merge through CLI only",async t=>{
+  const f=await project(t),c=client(f.root);c(true,"init");
+  const h=hooks(f.root);f.git("config","core.hooksPath",h.dir);
+  h.write("reference-transaction",'if [ "$1" = prepared ] && grep -q " refs/heads/main$"; then exit 1; fi\nexit 0');
+  const attempt=c(false,"run","demo","7");fs.unlinkSync(resolve(h.dir,"reference-transaction"));
+  const pending=c(false,"status");assert.equal(pending.phase,"intent");assert.ok(pending.reason);
+  f.git("update-ref","refs/heads/main",f.target+"^",f.target);
+  assert.equal(c(false,"resume","demo","7").phase,"blocked");
+  f.git("update-ref","refs/heads/main",f.target);
+  const retry=c(false,"recheck","demo","7");assert.equal(retry.phase,"intent");assert.ok(retry.reason);
+  const bad=f.git("commit-tree",f.target+"^{tree}","-p",f.target,"-p",f.head,"-m","external");
+  f.git("update-ref","refs/heads/main",bad,f.target);
+  assert.equal(c(false,"resume","demo","7").phase,"blocked");
+  const source=fresh(f);
+  const fixed=f.git("commit-tree",source+"^{tree}","-p",bad,"-p",source,"-m","repair");
+  f.git("update-ref","refs/heads/main",fixed,bad);
+  const cmd=["recover","demo","7",attempt.id,fixed,"--as"];
+  for(const name of ["","--admin","writer"," dennis"])assert.equal(c(false,...cmd,name).phase,"blocked");
+  const done=c(true,...cmd,"dennis");assert.equal(done.phase,"verified");
+  assert.equal(done.actual,fixed);assert.equal(done.recovered,attempt.id);
+  assert.equal(f.git("rev-parse","main"),fixed);f.git("merge-base","--is-ancestor",bad,fixed);
+  assert.equal(f.git("rev-parse",fixed+":"+report),f.git("rev-parse",f.head+":"+report));
+});

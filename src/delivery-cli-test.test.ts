@@ -47,3 +47,35 @@ if(process.argv[1]?.endsWith("delivery-cli-test.test.ts")){
     assert.equal(f.git("rev-parse",done.actual+"^{tree}"),plan.tree);
   });
 }
+
+export function command(root:string,...args:string[]){
+  const r=cli(root,...args);assert.equal(r.status,0,r.stderr+" "+args.join(" "));
+}
+export function fresh(f:Awaited<ReturnType<typeof project>>){
+  f.put(".wdd/PROGRESS.md","fresh progress");f.commit();
+  command(f.root,"review","run","demo","integration");
+  command(f.root,"epic","accept","demo","--as","dennis");return f.commit();
+}
+if(process.argv[1]?.endsWith("delivery-cli-test.test.ts")){
+  test("denied rerun cannot report last successful phase and old merge",async t=>{
+    const f=await project(t),c=client(f.root);c(true,"init");
+    const previous=c(true,"run","demo","7");assert.equal(previous.phase,"verified");
+    for(const args of [["run","demo","7"],["plan","demo","7"],["init"],["run","demo","7","--force"]]){
+      const failure=c(false,...args);
+      assert.notEqual(failure.phase,"verified","RED_DELIVERY_CLI denied action reports success phase");
+      assert.ok(failure.reason);assert.ok(!failure.actual && !failure.id);
+      assert.equal(c(true,"status").actual,previous.actual);
+    }
+  });
+  test("plan after a verified delivery must identify only the newly accepted candidate",async t=>{
+    const f=await project(t),c=client(f.root);c(true,"init");
+    const previous=c(true,"run","demo","7");const source=fresh(f);
+    f.git("config","wdd.localPR","8");
+    const next=c(true,"plan","demo","8");
+    assert.equal(next.source,source);assert.equal(next.target,previous.actual);
+    assert.equal(next.actual,undefined,"RED_DELIVERY_CLI plan contains stale merge result");
+    assert.equal(next.pr,8);assert.equal(next.epic,"demo");assert.equal(next.action,"release");
+    for(const k of ["id","post","recovered"])assert.ok(!(k in next));
+    assert.equal(next.mandate,JSON.parse(f.read(".wdd/reviews/demo/demo.1.integration.json")).mandate);
+  });
+}

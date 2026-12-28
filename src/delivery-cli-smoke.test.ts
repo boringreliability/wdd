@@ -29,3 +29,38 @@ test("correction only advances the epic ref",async t=>{
   assert.equal(f.git("rev-parse","main"),main);
   assert.equal(f.git("show","-s","--format=%P",done.actual),f.target+" "+f.head);
 });
+
+import {command} from "./delivery-cli-test.test.js";
+import {route} from "./delivery-acceptance-test.test.js";
+test("approved correction through final epic owner acceptance and release",async t=>{
+  const f=await project(t,true),c=client(f.root);c(true,"init");
+  const main=f.git("rev-parse","main"),proof=f.git("rev-parse",f.head+":"+report);
+  const correction=c(true,"run","demo","7").actual;
+  f.git("switch","-q","epic");f.git("config","wdd.localPR","8");
+  const run=(...args:string[])=>command(f.root,...args);
+  run("ward","create","ship","--epic","release");
+  const ward=".wdd/wards/release/ward-001.md";
+  f.put(ward,f.read(ward).replace('status: "planned"',"status: planned\nreview_mode: delegated"));
+  f.put(".wdd/epics/release.md","---\nepic: release\nreview_mode: delegated\n---\nShip");
+  const policy=JSON.parse(f.read(".wdd/epics/demo.review.json"));
+  policy.delivery=route;policy.wards={"release-001":{...policy.wards["demo-001"],files:["ship"],tests:["spec2"]}};
+  f.put(".wdd/epics/release.review.json",policy);
+  f.put("check.cjs",f.read("check.cjs").replace("existsSync('app')","existsSync('app')&&fs.existsSync('ship')"));
+  f.commit();run("epic","approve","release","--as","dennis");
+  const id="release-001";run("ward","status",id,"red");f.put("spec2","expect ship");f.commit();
+  run("review","run",id,"red");run("review","record",id,"red","--as","peer","confirmed");
+  run("ward","status",id,"approved");run("ward","status",id,"gold");f.put("ship","ok");f.commit();
+  run("review","run",id,"gold");run("review","record",id,"gold","--as","qa","confirmed");
+  run("complete",id,"--parallel");f.commit();run("review","run","release","integration");
+  c(false,"run","release","8");assert.equal(f.git("rev-parse","main"),main);
+  run("epic","accept","release","--as","dennis");const head=f.commit();
+  const next=c(true,"plan","release","8");assert.equal(next.action,"release");assert.equal(next.epic,"release");
+  assert.equal(next.actual,undefined);
+  const done=c(true,"run","release","8");
+  assert.equal(done.actual,f.git("rev-parse","main"));
+  assert.equal(f.git("show","-s","--format=%P",done.actual),main+" "+head);
+  for(const sha of [f.head,correction,head,main])f.git("merge-base","--is-ancestor",sha,done.actual);
+  assert.equal(f.git("rev-parse",done.actual+":"+report),proof);
+  const receipt=":.wdd/reviews/release/release.integration.json.approval.json";
+  assert.equal(f.git("rev-parse",done.actual+receipt),f.git("rev-parse",head+receipt));
+});

@@ -3,11 +3,12 @@ ward: 5
 name: "CLI, documentation and end-to-end compatibility"
 epic: "delivery"
 review_mode: "delegated"
-status: "gold"
+status: "red"
 dependencies: ["delivery-004"]
 layer: "typescript"
 estimated_tests: 10
 completed: null
+review_round: 1
 ---
 
 # delivery-005 · CLI, documentation and end-to-end compatibility
