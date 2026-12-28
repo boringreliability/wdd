@@ -7,6 +7,7 @@ import {git,type Prepared} from "./delivery-integration.js";
 
 export type Attempt=Omit<Prepared,"input"> & {
   phase:"intent"|"merged"|"verified"|"blocked"; repository:string; epic:string;
+  recovered?:string;directive?:{actor?:string;signature?:string;subject:string};
   id:string;pr:number;actual?:string;post?:Prepared["check"];reason?:string;recovery?:string;
 };
 type State=Attempt|{phase:"idle"};
@@ -30,14 +31,16 @@ function load(root:string,db:DatabaseSync){
   const history=git(root,"log","--no-show-signature","--reverse","--format=%H%x09%P%x09%B%x00",ref)
     .split("\0").filter(s=>s.trim());
   valid(history.length===rows.length);
+  const verified:Attempt[]=[];
   let parent="",state:State={phase:"idle"};
   for(const [i,row] of rows.entries()){
     const [oid,prev,message]=history[i].trim().split("\t");
     valid(row.seq===i+1 && row.oid===oid && prev===parent && row.entry===message);
     state=JSON.parse(message);
+    if(state.phase==="verified")verified.push(state);
     parent=oid;
   }
-  return {state,parent};
+  return {state,parent,verified};
 }
 
 function append(root:string,db:DatabaseSync,parent:string,state:State){
@@ -69,7 +72,7 @@ export function status(root:string):State{
   catch{throw Error("Delivery journal unavailable, inconsistent or locked");}
   finally{db.close();}
 }
-export function serialized(root:string,work:(state:State,save:(next:Attempt)=>void)=>Attempt){
+export function serialized(root:string,work:(state:State,save:(next:Attempt)=>void,verified:Attempt[])=>Attempt){
   const db=open(root,false);
   try{
     // EXCLUSIVE locking mode retains the file lock across durable autocommits.
@@ -78,6 +81,6 @@ export function serialized(root:string,work:(state:State,save:(next:Attempt)=>vo
     let snapshot;
     try{snapshot=load(root,db);}catch{throw Error("Delivery journal unavailable or inconsistent");}
     let parent=snapshot.parent;
-    return work(snapshot.state,next=>{parent=append(root,db,parent,next);});
+    return work(snapshot.state,next=>{parent=append(root,db,parent,next);},snapshot.verified);
   }finally{db.close();}
 }
