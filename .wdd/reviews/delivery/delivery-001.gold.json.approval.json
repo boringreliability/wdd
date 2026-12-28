@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "carbon",
+  "note": "Implementeringen i delivery-policy.ts og validate.ts opfylder specifikationen inden for det godkendte filscope: readPolicy validerer merge_policy-skemaet strikt med manual som standard ved manglende felt uden at skrive standardværdier ved opgradering, og afviser null, booleans, uventede typer og stavemangler; authorizeDelivery fungerer som en ren gate uden sideeffekter, der kræver after_acceptance i både betroet og foreslået konfiguration samt eksakt versionsbundet mandat for repository, branches og handling (correction kun mod epicBranch, release kun fra epicBranch til main) uafhængigt af review-mode, miljøvariabler og opt-in på kildegrenen. Evidensen er komplet med reelle positive tests inkl. RED_DELIVERY_POLICY og skrivebeskyttet validering (11 bestået), negative afvisningstests uden mutationer (12 bestået), smoke-tests (2 bestået) og fuld regression (266 bestået) uden oversprungne tjek.",
+  "commit": "75949e7303121ede3c322e2db359cd4610d17813",
+  "evidence": "fb7fc8a8e0c84a1273f17c9b8dc4e884d6f218e87c80c9bba13dee600799c64d",
+  "subject": "delivery-001.gold.json",
+  "time": "2026-12-28T13:41:05.462Z"
+}

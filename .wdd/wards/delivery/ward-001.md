@@ -3,11 +3,11 @@ ward: 1
 name: "Project policy and authority"
 epic: "delivery"
 review_mode: "delegated"
-status: "gold"
+status: "complete"
 dependencies: []
 layer: "typescript"
 estimated_tests: 10
-completed: null
+completed: "2026-12-28"
 ---
 
 # delivery-001 · Project policy and authority
