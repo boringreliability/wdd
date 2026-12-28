@@ -4,7 +4,7 @@ An owner approves the scope of an epic once. A designated author writes
 tests and implements the ward. Two other agents decide whether Red and
 Gold meet that scope. The owner accepts the integrated result. The ordinary
 human workflow remains the default. This is a local Git protocol. It
-only invokes reviewer adapters on explicit request. It cannot approve pull requests, merge branches or publish a release.
+only invokes reviewer adapters on explicit request. Review commands cannot approve pull requests, merge branches or publish a release. See the separate delivery gate below.
 
 ## Recorded decisions on a shared computer
 
@@ -312,3 +312,140 @@ If a reviewer rejects Gold, run `wdd ward status demo-001 red --feedback "reason
 The next round uses separate evidence paths. For a failed check, fix the
 implementation and rerun before signing. For changed intent, a completed
 ward requiring a fix or a changed roster, stop and open a new epic.
+
+## Guarded delivery
+
+### Policy and route
+
+Omit `merge_policy` from `.wdd/config.json` or set it to `manual` for the
+existing workflow. No automatic merge is possible. Any other value except
+`after_acceptance` is invalid. Project owners opting in must establish
+`after_acceptance` on both the trusted destination and proposed source
+before approving the plan. A CLI flag cannot enable it.
+
+Include a top-level `delivery` object in the epic's review plan. A release
+grant for a project named team/project could read as follows.
+
+```json
+{
+  "version": 1,
+  "policy": "after_acceptance",
+  "repository": "team/project",
+  "action": "release",
+  "main": "main",
+  "epicBranch": "epic",
+  "source": "epic",
+  "target": "main"
+}
+```
+
+For a correction use a separate mandate with `"action": "correction"`,
+its own source branch and the approved epic branch as target. Keep the
+same repository, main and epic branch. Complete independent Red and Gold
+and commit just the new integration report after successful integration.
+This authorizes only the specified route into the epic. The correction
+does not authorize main.
+
+Prefer one combined PR per epic. The two ordinary owner decisions are
+approval of the mandate and acceptance of the integrated release. Agents
+repair failures, regressions and reviewer findings autonomously under
+the strictest applicable review requirements. Escalate changes of scope,
+architectural choices or stalled retries. Preserve every decision. The
+owner accepts the integration report with `wdd epic accept`. Commit only
+that report and its corresponding signature or recorded receipt in a
+single child commit. Recorded roles are declarations without identity
+authentication. Never impersonate the owner or a reviewer.
+
+WDD checks the actual source revision, accepted Git tree, mandate, report,
+route and authority. A changed release needs fresh integration and fresh
+owner acceptance. Later reports on the same epic receive numbered names.
+Keep earlier files and history. Reopen review of changed ward content
+under the applicable mandate before collecting fresh evidence. Legacy
+acceptance verification alone never grants delivery permission.
+
+### Local operation
+
+Use Node 24 with built-in SQLite, a modern Git supporting merge-tree
+--write-tree and update-ref transactions, and a trusted single-host project
+with local storage. All workers must share the same Git common directory.
+Only use local delivery in a repository without remotes or distributed
+writers. Never remove remotes or copy a protected project to bypass policy.
+Use a full checkout of the exact source tip. Keep the target branch out of
+all worktrees. Run only trusted integration commands, which must work in
+fresh detached worktrees with a minimal environment and no model calls.
+
+Set the repository identity and the local review number in local Git
+configuration. These represent a local review, not a GitHub pull request.
+Update the number for the next review only after resolving pending work.
+Initialize once. Never reinitialize a damaged journal.
+
+```sh
+git config --local wdd.repository team/project
+git config --local wdd.localPR 7
+wdd delivery init
+wdd delivery status
+wdd delivery plan demo 7
+wdd delivery run demo 7
+```
+
+Commands write JSON to stdout. Check the exit code and `ok`, `phase`,
+`actor` and `next`. Blocked or failed operations exit nonzero. Inspect
+`reason` and the OIDs before acting. Status and plan never move branch
+refs or clear a block. Plan can create temporary Git objects and run
+the approved integration check. Run independently rebuilds the proposed
+merge and verifies it again. Even a destination-only commit with identical
+content requires a new integration. Clean destination changes retain
+source acceptance. Resolve conflicts that edit the accepted release through
+new review and owner acceptance.
+
+The coordinator records intent, verifies both refs atomically and updates
+the target to a two-parent commit with the verified tree. It then verifies
+the actual parents, history and evidence and reruns integration on that exact
+commit. Preserve the journal at refs/wdd/delivery and its SQLite index in
+the Git common directory. A missing, torn or inconsistent pair requires
+operator diagnosis and recovery of consistent records from trusted storage.
+Never discard the journal to release a block.
+
+### Interrupted and blocked deliveries
+
+Inspect status first. For an outstanding intent or merged result use
+`wdd delivery resume demo 7`. WDD checks the actual history before retrying.
+A timeout does not establish that submission failed. A later branch tip
+cannot replace the actual merge for verification.
+
+A failed post-check blocks all epics and corrections. Diagnose and restore
+the environment or history, then use `wdd delivery recheck demo 7`. Recheck
+does not submit. If it restores a pending intent, inspect status and resume.
+If a separate attempt was suspended, inspect status again after recovery.
+
+For a permanent defect, the owner can explicitly confirm a corrected state
+after fresh review, integration and a separately authorized manual repair.
+Keep the same blocked epic, route and PR. The corrected accepted source must
+descend from the old source. The repaired target tip must preserve history
+and evidence, with the prior destination as first parent, the new source as
+second parent and exactly the new source tree. Do not discard target-only
+changes to meet this constraint. Integrate them into the reviewed correction.
+Supply the blocked attempt ID and exact repaired commit from trusted records.
+For recorded review the owner can use the following command.
+
+```sh
+wdd delivery recover demo 7 "$attempt" "$revision" --as dennis
+```
+
+For signed recovery omit `--as dennis` and use the external owner key and
+trust configuration. Recovery verifies the repaired state and repeats
+integration before recording a decision. It never writes the target ref.
+If the original mandate or trust no longer allows a new acceptance, escalate
+to the owner. No automated rollback, reset or rewrite is authorized.
+
+### GitHub limitations
+
+With a GitHub origin, use up-to-date origin tracking refs, the reviewed
+head checkout and an authenticated GitHub CLI. Plan reads paginated PR
+status, reviews, review requests, threads, checks and queue requirements.
+Incomplete or unsupported status blocks delivery. It cannot certify all
+required checks or lock both refs through GitHub's standard merge endpoint.
+The GitHub route therefore stops before unattended submission, even on a
+green PR. Distributed workers also need shared journal authority. Never
+substitute a direct push or an administrative override. Repository rules
+continue to govern operations outside WDD.

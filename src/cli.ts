@@ -82,6 +82,9 @@ Commands:
   complete            Complete a Ward [--parallel]
   epic create         Create a new Epic
   epic approve|accept <slug> [--as <owner>]  Approve scope or accept integration
+  delivery status|init  Inspect policy and journal or initialize local authority
+  delivery plan|run|resume|recheck <epic> <pr>  Guarded delivery with JSON output
+  delivery recover <epic> <pr> <attempt> <revision> [--as <owner>]
   review verify <slug> [--recorded]  Verify signed or inspect recorded acceptance
   review keygen       Create an external signing key, print its public key
   review run <ward> red|gold  Record mandatory checks for independent review
@@ -180,6 +183,11 @@ async function main(): Promise<void> {
     }
     case "ward": {
       await handleWard();
+      break;
+    }
+    case "delivery": {
+      const {deliveryCLI}=await import("./commands/delivery-cli.js");
+      deliveryCLI(process.cwd(),args.slice(1));
       break;
     }
     case "review": {

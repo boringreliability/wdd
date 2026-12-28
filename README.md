@@ -9,6 +9,13 @@ delegation. Teams sharing one account can opt into recorded reviews without
 keys. Both modes require passing smoke checks and owner acceptance of the epic.
 Recorded names carry no identity guarantee.
 
+Delivery defaults to `manual`. Projects can opt into [guarded delivery](DELEGATED-REVIEW.md#guarded-delivery)
+with `"merge_policy": "after_acceptance"` in `.wdd/config.json`. Use
+`wdd delivery status` to inspect the policy. Local delivery uses Node 24,
+a repository shared by all workers and a durable journal. The GitHub adapter
+can inspect a PR. Unattended GitHub writes are blocked because the standard
+merge operation cannot lock both branch tips.
+
 It is designed for pair-coding with LLMs (Claude, Cursor, Copilot): the
 filesystem is the contract, the CLI is the referee.
 
@@ -95,6 +102,7 @@ existing user files untouched. Refresh generated agent instructions with
 | `wdd session [--epic slug] [--ward id] [--worktrees]` | Assemble a working view |
 | `wdd handoff <id> --agent <name> --note <text>` | Replace one agent’s latest note |
 | `wdd epic approve/accept <slug>` | Sign the mandate or integrated result |
+| `wdd delivery` | Inspect policy, plan and run guarded merges, resume or recheck |
 | `wdd review` | Collect evidence, request agent decisions, record or sign reviews and check acceptance |
 | `wdd status` | Progress dashboard |
 | `wdd progress` | Regenerate `PROGRESS.md` |
