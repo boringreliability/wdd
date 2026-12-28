@@ -1,0 +1,61 @@
+{
+  "id": "reintegration-001",
+  "phase": "gold",
+  "round": 0,
+  "commit": "a01e04da322c92c26c5b36acd4f80a74d7c9268f",
+  "mandate": "da87aae9c18ca01ff21d8590865491b502d7763d309c3f7423b65311d5c90e4e",
+  "time": "2026-12-28T19:10:40.813Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/reintegration-check.mjs",
+        "test",
+        "reintegration-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":2,\"failed\":0,\"skipped\":0,\"detail\":\"test 2 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "negative",
+      "argv": [
+        "node",
+        ".wdd/reintegration-check.mjs",
+        "negative",
+        "reintegration-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":11,\"failed\":0,\"skipped\":0,\"detail\":\"negative 11 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "smoke",
+      "argv": [
+        "node",
+        ".wdd/reintegration-check.mjs",
+        "smoke",
+        "reintegration-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":5,\"failed\":0,\"skipped\":0,\"detail\":\"smoke 5 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "regression",
+      "argv": [
+        "node",
+        ".wdd/reintegration-check.mjs",
+        "regression",
+        "reintegration-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":350,\"failed\":0,\"skipped\":0,\"detail\":\"regression 350 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ],
+  "red": "2d17b7e626ec4fed3844ec963e869e5ad42a6cc9a444cf5aee9a8e67fd4c4e08"
+}

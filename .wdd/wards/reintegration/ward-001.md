@@ -3,11 +3,11 @@ ward: 1
 name: "Append correction reports without replacing committed evidence"
 epic: "reintegration"
 review_mode: "delegated"
-status: "gold"
+status: "complete"
 dependencies: []
 layer: "typescript"
 estimated_tests: 8
-completed: null
+completed: "2026-12-28"
 ---
 
 # reintegration-001 · Committed correction reports
