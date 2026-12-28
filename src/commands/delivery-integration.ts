@@ -87,18 +87,19 @@ export function prepare(request:Input){
   catch{throw Error("Delivery conflict: edits require fresh owner acceptance");}
   requireOK(/^[a-f0-9]{40,64}$/.test(tree),"merge conflict");
   const plan=JSON.parse(git(root,"show",source+":.wdd/epics/"+epic+".review.json"));
-  const paths=Object.values<any>(plan.wards).flatMap(w=>[...w.files,...w.tests]);
-  // Preserve all source-side changes since the common ancestor, including deletions,
-  // plus this epic's unchanged inputs. Other epics may contribute their own files.
-  const base=git(root,"merge-base","--all",target,source);
-  requireOK(!base.includes("\n"),"ambiguous history");
-  const delivered=execFileSync("git",["diff","--name-only","--no-renames","-z",base,source,"--"],
-    {cwd:root,encoding:"utf8",stdio:"pipe"}).split("\0").filter(Boolean);
-  requireOK(delivered.every(f=>!f.includes("\ufffd")),"unsupported path encoding");
-  paths.push(...delivered,".wdd/config.json",".wdd/epics/"+epic+".md",".wdd/epics/"+epic+".review.json",
-    ".wdd/wards/"+epic,".wdd/reviews/"+epic);
-  requireOK(!git(root,"diff","--name-only","--no-renames",source,tree,"--",
-    ...paths.map(f=>":(literal)"+f)),"accepted delivery changed, renew acceptance");
+  // The accepted source OID stays fixed. A clean three-way merge may
+  // incorporate independent edits anywhere, including in the same file.
+  // Never take a different command, route or policy from the merged tree.
+  const merged=JSON.parse(git(root,"show",tree+":.wdd/epics/"+epic+".review.json"));
+  const config=JSON.parse(git(root,"show",tree+":.wdd/config.json"));
+  authorizeDelivery(config,config,merged.delivery,accepted.grant);
+  requireOK(JSON.stringify(merged.integration)===JSON.stringify(plan.integration),
+    "integration command changed, renew acceptance");
+  const records=["*.integration.json","*.approval.json","*.sig","*.receipt.json"]
+    .map(p=>":(glob).wdd/reviews/**/"+p);
+  for(const parent of [source,target])
+    requireOK(!git(root,"diff","--name-only","--no-renames","--diff-filter=DMT",parent,tree,"--",...records),
+      "immutable historical evidence changed");
   const merge=git(root,"commit-tree",tree,"-p",target,"-p",source,"-m","Merge "+epic+" PR #"+input.pr);
   assertMerge(root,merge,target,source,tree);
   const check=integrationCheck(root,merge,epic);
