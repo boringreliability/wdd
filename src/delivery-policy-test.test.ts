@@ -12,7 +12,7 @@ for (const value of [null, true, false, 1, {}, [], "automatic", "after_acceptanc
     for(const dir of ["wards","reviews","memory","templates","epics"])
       mkdirSync(join(root,".wdd",dir),{recursive:true});
     for(const name of ["PROJECT.md","CONTEXT.md","PROGRESS.md"])
-      writeFileSync(join(root,".wdd",name),"");
+      writeFileSync(join(root,".wdd",name),name==="CONTEXT.md"?"## Active Constraints\n":"");
     const path = join(root,".wdd","config.json");
     const before = JSON.stringify({project:"fixture", merge_policy:value});
     writeFileSync(path,before);

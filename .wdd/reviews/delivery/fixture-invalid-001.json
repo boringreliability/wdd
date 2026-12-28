@@ -1,0 +1,24 @@
+{
+  "id": "delivery-001",
+  "phase": "red",
+  "round": 0,
+  "commit": "dbf3f5b44c11cdfde566f94e8aa5e41603618ddd",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T13:31:47.832Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-001"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":0,\"failed\":11,\"skipped\":0,\"detail\":\"test 11 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nvalidation is read-only for merge_policy=null The expression evaluated to a falsy value:\n\n  assert.ok(result.errors.some(e => e.includes(\"merge_policy\")))\n\nvalidation is read-only for merge_policy=true The expression evaluated to a falsy value:\n\n  assert.ok(result.errors.some(e => e.includes(\"merge_policy\")))\n\nvalidation is read-only for merge_policy=false The expression evaluated to a falsy value:\n\n  assert.ok(result.errors.some(e => e.includes(\"merge_policy\")))\n\nvalidation is read-only for merge_policy=1 The expression evaluated to a falsy value:\n\n  assert.ok(result.errors.some(e => e.includes(\"merge_policy\")))\n\nvalidation is read-only for merge_policy={} The expression evaluated to a falsy value:\n\n  assert.ok(result.errors.some(e => e.includes(\"merge_policy\")))\n\nvalidation is read-only for merge_policy=[] The expression evaluated to a falsy value:\n\n  assert.ok(result.errors.some(e => e.includes(\"merge_policy\")))\n\nvalidation is read-only for merge_policy=\"automatic\" The expression evaluated to a falsy value:\n\n  assert.ok(result.errors.some(e => e.includes(\"merge_policy\")))\n\nvalidation is read-only for merge_policy=\"after_acceptance \" The expression evaluated to a falsy value:\n\n  assert.ok(result.errors.some(e => e.includes(\"merge_policy\")))\n\nvalidation is read-only for merge_policy=\"manual\" RED_DELIVERY_POLICY invalid opt-in must fail validation\n\nfalse !== true\n\nvalidation is read-only for merge_policy=\"after_acceptance\" RED_DELIVERY_POLICY invalid opt-in must fail validation\n\nfalse !== true\n\nvalidation is read-only for merge_policy=undefined RED_DELIVERY_POLICY invalid opt-in must fail validation\n\nfalse !== true\n\n"
+    }
+  ]
+}
