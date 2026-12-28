@@ -1,0 +1,24 @@
+{
+  "id": "reintegration-001",
+  "phase": "red",
+  "round": 0,
+  "commit": "86da39c81c56736f843ace549ff5c77c077cea27",
+  "mandate": "da87aae9c18ca01ff21d8590865491b502d7763d309c3f7423b65311d5c90e4e",
+  "time": "2026-12-28T19:08:35.200Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/reintegration-check.mjs",
+        "test",
+        "reintegration-001"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":0,\"failed\":2,\"skipped\":0,\"detail\":\"RED_REINTEGRATION append correction after progress without 'cannot overwrite committed evidence', signed=false, append correction after progress without 'cannot overwrite committed evidence', signed=true\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nappend correction after progress without 'cannot overwrite committed evidence', signed=false RED_REINTEGRATION expected fresh numbered correction report, got Error: Delegated review: cannot overwrite committed evidence\nappend correction after progress without 'cannot overwrite committed evidence', signed=true RED_REINTEGRATION expected fresh numbered correction report, got Error: Delegated review: cannot overwrite committed evidence\n"
+    }
+  ]
+}
