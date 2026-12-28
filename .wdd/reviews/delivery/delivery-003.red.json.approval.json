@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "opus",
+  "note": "Red er gyldig: begge tests i delivery-integration-test.test.ts kører og fejler (0 bestået, 2 fejlet, 0 sprunget over) med markøren RED_DELIVERY_INTEGRATION. Fejlene stammer fra adfærdsassertions mod den eksisterende verifyDelivery-gate, ikke fra manglende import. Den første test viser, at det accepterede source-tree afviger fra det faktiske tree fra git merge-tree, fordi target-only mangler. Den anden viser, at owner acceptance ikke registrerer en ny destination, når tree er identisk. Når implementeringen findes, kræver de samme tests også korrekt source, target, check, verdict og isoleret kørsel. De forberedte negative tests og smoke-tests dækker ref-race på både source og target ved submission, forældet, forfalsket og genbrugt evidens, konflikt, forkert route, drafts, uløste tråde, pending reviews, fejlede og oversprungne checks, checks uden conclusion, merge queue og paginering af tråde. De dækker også correction til epic og et merge med to parents og verificeret tree. Diffen ændrer kun de tre tildelte testfiler og indeholder ingen implementering, live merge eller modelkald. Ved Gold skal negative, smoke og regression dokumenteres med reelle kørsler. Gold bør også efterprøve paginering af check-contexts, checks med status QUEUED eller IN_PROGRESS samt manglende påkrævede checks, da testene kun dækker disse delvist eller slet ikke.",
+  "commit": "9f7169afb82683d457928fd7eb41fdee8f09f00b",
+  "evidence": "cf448b5c19c493b0eaf517b67323939f82003c38809053408a32bb39e8f9172f",
+  "subject": "delivery-003.red.json",
+  "time": "2026-12-28T15:17:26.036Z"
+}

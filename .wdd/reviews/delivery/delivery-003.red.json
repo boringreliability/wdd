@@ -1,0 +1,24 @@
+{
+  "id": "delivery-003",
+  "phase": "red",
+  "round": 0,
+  "commit": "9f7169afb82683d457928fd7eb41fdee8f09f00b",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T15:16:42.419Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-003"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":0,\"failed\":2,\"skipped\":0,\"detail\":\"RED_DELIVERY_INTEGRATION accepted source tree omits target-only file: require actual merge tree and isolated runner, unchanged owner acceptance cannot identify a new destination with identical tree\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\naccepted source tree omits target-only file: require actual merge tree and isolated runner RED_DELIVERY_INTEGRATION source acceptance is not merge evidence\n+ actual - expected\n\n+ 'eb31dbcdb481bbaf0c0873492d1564802c838231'\n- 'dbce0a844b34c37357cc02d4ec0e36fbb1c30dc8'\n\nunchanged owner acceptance cannot identify a new destination with identical tree RED_DELIVERY_INTEGRATION missing destination refresh\n"
+    }
+  ]
+}
