@@ -18,8 +18,12 @@ function same(input:Input,previous:Attempt){
 // Even an externally created merge must have the verified parents and tree.
 function reconcile(root:string,tip:string,event:Attempt){
   const {source,target}=event;
-  ensure(git(root,"merge-base",target,tip)===target,"unknown target history, pending delivery blocked");
-  if(tip===target)return;
+  ensure(firstParent(root,target,tip),"unknown target history, pending delivery blocked");
+  if(tip===target){
+    const log=git(root,"reflog","show","--format=%H","refs/heads/"+event.accepted.grant.target);
+    ensure(!log.split("\n").includes(event.merge),"unknown submitted merge history");
+    return;
+  }
   const rows=git(root,"log","--first-parent","--format=%H %P",target+".."+tip).split("\n");
   const matches=rows.filter(row=>row.split(" ").slice(1).includes(source));
   if(!matches.length){
@@ -30,24 +34,26 @@ function reconcile(root:string,tip:string,event:Attempt){
   return matches[0].split(" ")[0];
 }
 
-function checkAcceptance(root:string,a:Attempt){
+function isolated(root:string,source:string,epic:string,target:string,grant:Input["grant"]){
   const dir=mkdtempSync(join(tmpdir(),"wdd-accepted-"));
   try{
     git(root,"clone","--quiet","--no-local","--no-checkout","--",root,dir);
-    git(dir,"checkout","--quiet","--detach",a.source);
-    const trusted=JSON.parse(git(root,"show",a.target+":.wdd/config.json"));
-    const verified=verifyDelivery(dir,a.epic,a.source,trusted,a.accepted.grant);
-    ensure(isDeepStrictEqual(verified,a.accepted),"changed accepted evidence");
+    git(dir,"checkout","--quiet","--detach",source);
+    const trusted=JSON.parse(git(root,"show",target+":.wdd/config.json"));
+    return verifyDelivery(dir,epic,source,trusted,grant);
   }finally{rmSync(dir,{recursive:true,force:true});}
 }
 
 // Every previously verified result remains an obligation, independent of
 // which branch the next attempt targets. Never discard an earlier target.
+function firstParent(root:string,base:string,tip:string){
+  return git(root,"rev-list","--first-parent",tip).split("\n").includes(base);
+}
 function missing(root:string,history:Attempt[]){
   return history.find(event=>{
     try{
       const ref="refs/heads/"+event.accepted.grant.target;
-      return !event.actual || git(root,"merge-base",event.actual,ref)!==event.actual;
+      return !event.actual || !firstParent(root,event.actual,ref);
     }catch{return true;}
   });
 }
@@ -57,15 +63,16 @@ export function deliver(input:Input,action:"run"|"resume"|"recheck",
   const {root,epic,pr,grant}=input;
   ensure(input.provider==="local","shared authority and atomic dual-ref protection required for GitHub");
   ensure(["run","resume","recheck"].includes(action),"unknown action");
+  ensure(!git(root,"remote"),"shared authority required for remote");
   return serialized(root,(state,save,history)=>{
-    function block(event:Attempt):never{
-      save({...event,phase:"blocked",reason:"unknown or lost target history",
+    function block(event:Attempt,suspended?:Attempt):never{
+      save({...event,suspended,phase:"blocked",reason:"unknown or lost target history",
         recovery:"restore history and recheck, or request verified owner recovery"});
       throw Error("Delivery blocked: unknown target history");
     }
     const lost=missing(root,history);
     if(lost && state.phase!=="blocked"){
-      block(state.phase==="intent" || state.phase==="merged"?state:lost);
+      block(lost,state.phase==="intent" || state.phase==="merged"?state:undefined);
     }
     ensure(!lost,"project blocked, restore verified history first");
     function post(event:Attempt,actual:string){
@@ -80,10 +87,11 @@ export function deliver(input:Input,action:"run"|"resume"|"recheck",
         ensure(reconcile(root,target,merged)===actual,"merge history changed");
         assertMerge(root,actual,event.target,event.source,event.tree);
         reason="accepted evidence verification failed";
-        checkAcceptance(root,event);
+        ensure(isDeepStrictEqual(isolated(root,event.source,event.epic,event.target,event.accepted.grant),
+          event.accepted),"changed accepted evidence");
         reason="post-merge integration failed";
         post=integrationCheck(root,actual,epic);
-        ensure(reconcile(root,refs(input).target,merged)===actual,"merge disappeared");
+        ensure(reconcile(root,refs(input).target,merged)===actual && !missing(root,history),"merge disappeared");
       }catch{
         save({...merged,phase:"blocked",reason,recovery:"diagnose and recheck this merge"});
         throw Error("Delivery blocked at "+actual+": "+reason+"; recheck required");
@@ -93,8 +101,15 @@ export function deliver(input:Input,action:"run"|"resume"|"recheck",
     }
 
     if(state.phase==="blocked"){
-      ensure(action==="recheck" && same(input,state) && state.actual,"project blocked, recheck required");
-      return post(state,state.actual);
+      ensure(action==="recheck" && same(input,state),"project blocked, recheck required");
+      if(state.actual)return post(state,state.actual);
+      const current=refs(input);
+      const landed=reconcile(root,current.target,state);
+      if(landed)return post(state,landed);
+
+      // A recheck never submits. Restore the outstanding obligation.
+      const pending:Attempt={...state,phase:"intent",reason:undefined,recovery:undefined};
+      save(pending);return pending;
     }
     ensure(action!=="recheck","no failed post-check");
     if(state.phase==="intent" || state.phase==="merged"){
@@ -128,7 +143,8 @@ export function deliver(input:Input,action:"run"|"resume"|"recheck",
       try{landed=reconcile(root,plan.target,state);}catch{return block(state);}
       if(landed)return post(state,landed);
       if(plan.source===state.source)ensure(isDeepStrictEqual(plan.accepted,state.accepted),"changed acceptance");
-      else ensure(plan.accepted.report!==state.accepted.report,"fresh acceptance required");
+      else ensure(plan.accepted.report!==state.accepted.report &&
+        git(root,"merge-base",state.source,plan.source)===state.source,"fresh descendant acceptance required");
     }
     const {source,target,tree,merge,accepted,check,verdict}=plan;
     const event:Attempt={phase:"intent",id:randomUUID(),repository:grant.repository,pr,epic,
@@ -171,19 +187,23 @@ function ownerDecision(root:string,blocked:Attempt,request:Directive,source:stri
 export function recover(input:Input,request:Directive):Attempt{
   const {root,epic,pr,grant}=input;
   ensure(input.provider==="local","local recovery only");
+  ensure(!git(root,"remote"),"shared authority required for remote");
   return serialized(root,(state,save,history)=>{
-    ensure(state.phase==="blocked" && same(input,state) && request.attempt===state.id,"wrong blocked attempt");
+    ensure(state.phase==="blocked" && state.pr===pr && isDeepStrictEqual(state.accepted.grant,grant)
+      && request.attempt===state.id,"wrong blocked attempt");
     ensure(!missing(root,history),"restore verified history first");
     const {source,target:actual}=refs(input);
     ensure(actual===request.revision,"wrong recovery revision");
     ensure(source!==state.source && actual!==state.actual,"fresh corrected result required");
-    const prior=state.actual??state.target;
-    ensure(git(root,"merge-base",prior,actual)===prior &&
+    // A missing result must first be reconciled, never guessed by recovery.
+    ensure(state.actual,"recheck pending attempt before owner recovery");
+    const prior=state.actual;
+    ensure(firstParent(root,prior,actual) &&
       git(root,"merge-base",state.source,source)===state.source,"corrected history required");
-    checkAcceptance(root,state);
+    // The failed decision is not authority for the repair. A new mandate
+    // under the active external trust can replace a revoked signing roster.
     const directive=ownerDecision(root,state,request,source);
-    const trusted=JSON.parse(git(root,"show",state.target+":.wdd/config.json"));
-    const accepted=verifyDelivery(root,epic,source,trusted,grant);
+    const accepted=isolated(root,source,epic,state.target,grant);
     const planPath=":.wdd/epics/"+epic+".review.json";
     if(accepted.mode==="recorded")
       ensure(JSON.parse(git(root,"show",source+planPath)).approval.owner===request.actor,"changed owner");
@@ -192,15 +212,16 @@ export function recover(input:Input,request:Directive):Attempt{
     const target=git(root,"rev-parse",actual+"^1");
     const tree=git(root,"rev-parse",source+"^{tree}");
     assertMerge(root,actual,target,source,tree);
-    ensure(git(root,"merge-base",prior,target)===prior,"lost recovery ancestry");
+    ensure(firstParent(root,prior,target) && firstParent(root,state.target,target),"lost recovery ancestry");
     const protectedPaths=["*.integration.json","*.approval.json","*.receipt.json","*.sig"]
       .map(p=>":(glob).wdd/reviews/**/"+p);
-    ensure(!git(root,"diff","--name-only","--no-renames","--diff-filter=DMT",target,actual,"--",...protectedPaths),
+    for(const baseline of [state.target,prior,target,state.source])
+      ensure(!git(root,"diff","--name-only","--no-renames","--diff-filter=DMT",baseline,actual,"--",...protectedPaths),
       "lost historical evidence");
     const post=integrationCheck(root,actual,epic);
     const live=refs(input);
     ensure(live.target===actual && live.source===source && !missing(root,history),"recovery revision changed");
-    const fixed:Attempt={id:randomUUID(),phase:"verified",recovered:state.id,repository:grant.repository,
+    const fixed:Attempt={id:randomUUID(),phase:"verified",suspended:state.suspended,recovered:state.id,repository:grant.repository,
       pr,epic,source,target,tree,accepted,check:post,post,actual,merge:actual,verdict:"pass",directive};
     save(fixed);return fixed;
   });

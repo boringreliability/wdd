@@ -7,7 +7,7 @@ import {git,type Prepared} from "./delivery-integration.js";
 
 export type Attempt=Omit<Prepared,"input"> & {
   phase:"intent"|"merged"|"verified"|"blocked"; repository:string; epic:string;
-  recovered?:string;directive?:{actor?:string;signature?:string;subject:string};
+  suspended?:Attempt; recovered?:string;directive?:{actor?:string;signature?:string;subject:string};
   id:string;pr:number;actual?:string;post?:Prepared["check"];reason?:string;recovery?:string;
 };
 type State=Attempt|{phase:"idle"};
@@ -40,6 +40,7 @@ function load(root:string,db:DatabaseSync){
     if(state.phase==="verified")verified.push(state);
     parent=oid;
   }
+  if(state.phase==="verified" && state.suspended)state=state.suspended;
   return {state,parent,verified};
 }
 
