@@ -86,3 +86,55 @@ if (process.argv[1]?.endsWith("delivery-acceptance-test.test.ts")) {
     await assert.rejects(f.owner("approve"),/scope|authority/,"RED_DELIVERY_ACCEPTANCE invalid route");
   });
 }
+
+export async function second(f:Awaited<ReturnType<typeof fixture>>){
+  const {verifyDelivery}=await import("./commands/delivery-acceptance.js");
+  const ward=await createWard(f.root,{name:"revision",epic:"second"});
+  fs.writeFileSync(ward,fs.readFileSync(ward,"utf8").replace('status: "planned"',"status: planned\nreview_mode: delegated"));
+  f.put(".wdd/epics/second.md","---\nepic: second\nreview_mode: delegated\n---\nRevision");
+  f.put(".wdd/epics/second.review.json",f.read(".wdd/epics/demo.review.json").replace("demo-001","second-001"));
+  f.put("check.cjs",f.read("check.cjs").replace("existsSync('app')","readFileSync('app','utf8')==='updated'"));
+  f.commit();
+  const review=(...args:string[])=>reviewCommand(f.root,args);
+  const status=(s:string)=>updateWardStatus(f.root,"second-001",s);
+  await review("approve","second","--as","dennis");
+  await status("red"); f.put("spec","updated requirement"); f.commit();
+  await review("run","second-001","red");
+  await review("record","second-001","red","--as","peer","new test");
+  await status("approved");await status("gold");f.put("app","updated");f.commit();
+  await review("run","second-001","gold");
+  await review("record","second-001","gold","--as","qa","verified revision");
+  await completeWard(f.root,"second-001");const revised=f.commit();
+  assert.throws(()=>verifyDelivery(f.root,"demo",revised,config,route));
+  await assert.rejects(review("accept","second","--as","dennis"));
+  await review("run","second","integration");
+  assert.throws(()=>verifyDelivery(f.root,"second",revised,config,route));
+  await review("accept","second","--as","dennis");
+  return {head:f.commit(),revised};
+}
+
+if (process.argv[1]?.endsWith("delivery-acceptance-test.test.ts")) {
+  test("a new mandate must not hide a prior receipt deletion",async t=>{
+    const f=await fixture(t); await f.accept();
+    fs.unlinkSync(path.join(f.root,report+".approval.json")); f.commit();
+    const {head}=await second(f);
+    const {verifyDelivery}=await import("./commands/delivery-acceptance.js");
+    assert.throws(()=>verifyDelivery(f.root,"second",head,config,route),
+      /immutable|historical evidence/,"RED_DELIVERY_ACCEPTANCE prior approval erased");
+  });
+  test("same epic can re-integrate allowed progress without overwriting its first acceptance",async t=>{
+    const f=await fixture(t); const original=await f.accept();
+    const old=[f.read(report),f.read(report+".approval.json")];
+    f.put(".wdd/PROGRESS.md","revised progress");const revised=f.commit();
+    try { await reviewCommand(f.root,["run","demo","integration"]); }
+    catch (e) {
+      if (!String(e).includes("epic already accepted")) throw e;
+      assert.fail("RED_DELIVERY_ACCEPTANCE fresh integration blocked on unchanged approved code");
+    }
+    await f.owner("accept"); const head=f.commit();
+    const {verifyDelivery}=await import("./commands/delivery-acceptance.js");
+    assert.equal(verifyDelivery(f.root,"demo",head,config,route).integration,revised);
+    assert.deepEqual([f.read(report),f.read(report+".approval.json")],old);
+    f.git("merge-base","--is-ancestor",original,head);
+  });
+}

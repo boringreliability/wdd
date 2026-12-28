@@ -3,12 +3,12 @@ ward: 2
 name: "Accepted content and immutable evidence"
 epic: "delivery"
 review_mode: "delegated"
-status: "gold"
+status: "red"
 dependencies: ["delivery-001"]
 layer: "typescript"
 estimated_tests: 10
 completed: null
-review_round: 1
+review_round: 2
 ---
 
 # delivery-002 · Accepted content and immutable evidence

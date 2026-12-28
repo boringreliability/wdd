@@ -1,32 +1,29 @@
 import {reviewCommand} from "./commands/review.js";
-import {createWard} from "./commands/ward-create.js";
-import {completeWard} from "./commands/ward-complete.js";
-import {updateWardStatus} from "./commands/ward-status.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {join} from "node:path";
 import fs from "node:fs";
-import {fixture,route,config,report} from "./delivery-acceptance-test.test.js";
+import {fixture,route,config,report,second} from "./delivery-acceptance-test.test.js";
 import {verifyDelivery} from "./commands/delivery-acceptance.js";
 
 test("receipt-only commit, exact route and current head are mandatory",async t=>{
   const f=await fixture(t);const head=await f.accept();
   const check=()=>verifyDelivery(f.root,"demo",head,config,route);
   for(const changed of [{target:"dev"},{repository:"team/other"},{source:"replacement"}])
-    assert.throws(()=>verifyDelivery(f.root,"demo",head,config,{...route,...changed}));
-  assert.throws(()=>verifyDelivery(f.root,"other",head,config,route));
-  assert.throws(()=>verifyDelivery(f.root,"demo",head,{},route));
-  assert.throws(()=>verifyDelivery(f.root,"demo",head.slice(0,7),config,route));
+    assert.throws(()=>verifyDelivery(f.root,"demo",head,config,{...route,...changed}),/authority/);
+  assert.throws(()=>verifyDelivery(f.root,"other",head,config,route),/binding/);
+  assert.throws(()=>verifyDelivery(f.root,"demo",head,{},route),/policy/);
+  assert.throws(()=>verifyDelivery(f.root,"demo",head.slice(0,7),config,route),/revision/);
   const receipt=report+".approval.json";
   const original=f.read(receipt);
-  f.put(receipt,original+" "); assert.throws(check); f.put(receipt,original);
-  f.put(report+".sig","{}");assert.throws(check);fs.unlinkSync(join(f.root,report+".sig"));
+  f.put(receipt,original+" "); assert.throws(check,/dirty|edited/); f.put(receipt,original);
+  f.put(report+".sig","{}");assert.throws(check,/dirty|untracked/);fs.unlinkSync(join(f.root,report+".sig"));
   check();
   await assert.rejects(f.owner("accept"));
   assert.equal(f.read(receipt),original);
   f.put("app","changed");f.commit();f.put("app","ok");const reverted=f.commit();
-  assert.throws(check);
-  assert.throws(()=>verifyDelivery(f.root,"demo",reverted,config,route));
+  assert.throws(check,/revision/);
+  assert.throws(()=>verifyDelivery(f.root,"demo",reverted,config,route),/parent|history/);
   assert.equal(f.git("show",head+":"+receipt),original.trim());
 });
 
@@ -36,6 +33,7 @@ test("reject additional changes even inside the acceptance commit",async t=>{
   const receipt=report+".approval.json";
   const saved=f.read(receipt),evidence=f.read(report);
   const mutations=[
+    ()=>f.put(report+".sig","{}"),
     ()=>f.put(".wdd/PROGRESS.md","metadata"),
     ()=>f.put(".wdd/reviews/demo/extra","surprise"),
     ()=>fs.unlinkSync(p("spec")),
@@ -94,29 +92,19 @@ test("a revised delivery requires new integration and acceptance, preserving the
   const f=await fixture(t);
   const first=await f.accept();
   const old=[f.read(report),f.read(report+".approval.json")];
-  const ward=await createWard(f.root,{name:"revision",epic:"second"});
-  fs.writeFileSync(ward,fs.readFileSync(ward,"utf8").replace('status: "planned"',"status: planned\nreview_mode: delegated"));
-  f.put(".wdd/epics/second.md","---\nepic: second\nreview_mode: delegated\n---\nRevision");
-  f.put(".wdd/epics/second.review.json",f.read(".wdd/epics/demo.review.json").replace("demo-001","second-001"));
-  f.put("check.cjs",f.read("check.cjs").replace("existsSync('app')","readFileSync('app','utf8')==='updated'"));
-  f.commit();
-  const review=(...args:string[])=>reviewCommand(f.root,args);
-  const status=(s:string)=>updateWardStatus(f.root,"second-001",s);
-  await review("approve","second","--as","dennis");
-  await status("red"); f.put("spec","updated requirement"); f.commit();
-  await review("run","second-001","red");
-  await review("record","second-001","red","--as","peer","new test");
-  await status("approved");await status("gold");f.put("app","updated");f.commit();
-  await review("run","second-001","gold");
-  await review("record","second-001","gold","--as","qa","verified revision");
-  await completeWard(f.root,"second-001");const revised=f.commit();
-  assert.throws(()=>verifyDelivery(f.root,"demo",revised,config,route));
-  await assert.rejects(review("accept","second","--as","dennis"));
-  await review("run","second","integration");
-  assert.throws(()=>verifyDelivery(f.root,"second",revised,config,route));
-  await review("accept","second","--as","dennis");
-  const head=f.commit();
+  const {head,revised}=await second(f);
   assert.equal(verifyDelivery(f.root,"second",head,config,route).integration,revised);
   assert.deepEqual([f.read(report),f.read(report+".approval.json")],old);
   f.git("merge-base","--is-ancestor",first,head);
+});
+
+test("mode, rename and edit in separate commits remain violations even after restore",async t=>{
+  const f=await fixture(t,true);
+  const old=await f.accept();
+  fs.chmodSync(join(f.root,report),0o755);f.commit();
+  f.git("mv",report,report+".moved");f.commit();
+  f.git("mv",report+".moved",report);f.put(report,"{}");f.commit();
+  f.git("restore","--source",old,"--staged","--worktree","--",report);f.commit();
+  const {head}=await second(f);
+  assert.throws(()=>verifyDelivery(f.root,"second",head,config,route),/immutable|historical evidence/);
 });
