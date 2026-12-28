@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "carbon",
+  "note": "Godkendt ved Gold (runde 1). Begge indvendinger fra runde 0 er fuldt udbedret, og alle specifikations- og scopekrav er opfyldt: (1) tools/assembly/verify.mjs afvikler nu checkout(head) og verifyEpic(...) for både delivery (29 kvitteringer) og reintegration (4 kvitteringer) før history(head), så filmode-, arbejdsmappe- og kvitteringsfejl udløser deres specifikke fejlårsager uden at blive skygget af allowlist-kontrollen, mens history(head) fortsat håndhæver fastlåste 40-tegns Git-SHA'er (source, tree, plan, mandate, delivery, correction og begge integrationsrevisioner), forældrerækkefølge, trælighed mellem source og correction, lineær afstamning fra mandate samt forbud mod historiske redigeringer inkl. efterfølgende genskabelse. Rå diskbytes og filrettigheder verificeres direkte via lstatSync og SHA-1 blob-hashing uden kalder-styrede overrides eller netværks-/skriveadgang. (2) Diffet er strengt begrænset til tools/assembly/verify.mjs og de tre deklarerede testfiler. tools/assembly/test.test.mjs (3/3) dokumenterer RED_ASSEMBLY-baselinen mod uautoriseret produktdrift samt forrang for kvitteringsvalidering, tools/assembly/negative.test.mjs (22/22) isolerer hvert negativt scenarie og beviser eksakt stderr-fejlårsag (wrong receipt count, invalid receipt, wrong rejection, wrong invalidation, wrong file mode, dirty/staged/untracked input, unauthorized historical change inkl. redigering+genskabelse samt både unexpected parent in assembly lineage og wrong assembly ancestry), og tools/assembly/smoke.test.mjs (1/1) samt fuld regression (376/376 på commit 4ee4dc19ad498954a45c05b35adf832471090a39 med 29+4 kvitteringer) bekræfter skrivefri verifikation af den godkendte sammensætning.",
+  "commit": "4ee4dc19ad498954a45c05b35adf832471090a39",
+  "evidence": "df9a3e2883524c34e18aa031853157c7e13909bb08acfc50c6e8f5a24ab33f00",
+  "subject": "assembly-001.1.gold.json",
+  "time": "2026-12-28T21:28:10.926Z"
+}
