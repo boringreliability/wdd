@@ -59,3 +59,19 @@ if(process.argv[1]?.endsWith("delivery-integration-test.test.ts")){
     assert.equal(fresh.target,next);assert.equal(fresh.source,f.head);assert.equal(f.runs(),"xx");
   });
 }
+
+if(process.argv[1]?.endsWith("delivery-integration-test.test.ts")){
+  test("unrelated destination .wdd metadata must refresh integration without renewed acceptance",async t=>{
+    const f=await project(t);const original=await f.plan();
+    const moved=f.move("main",".wdd/epics/unrelated.md","other epic");
+    let fresh;
+    try{fresh=await f.plan();}catch(e){
+      if(!String(e).includes("accepted delivery changed"))throw e;
+      assert.fail("RED_DELIVERY_INTEGRATION unrelated epic incorrectly required reacceptance");
+    }
+    assert.equal(fresh.target,moved);assert.equal(fresh.source,f.head);
+    assert.deepEqual(fresh.accepted,original.accepted);
+    assert.equal(f.git("show",fresh.merge+":.wdd/epics/unrelated.md"),"other epic");
+    assert.equal(f.runs(),"xx");
+  });
+}

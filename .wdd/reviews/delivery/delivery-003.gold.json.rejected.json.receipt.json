@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "carbon",
+  "note": "Afvist ved Gold på grund af implementeringsfejl og utilstrækkelig testdækning: (1) I src/commands/delivery-integration.ts sammenligner prepare() source direkte med merge-træet over hele .wdd og alle epic-stier via git diff --name-only --no-renames source tree -- .wdd ...paths; enhver ikke-konfliktende target-opdatering på main (fx en anden flettet WDD-epic med filer under .wdd/) eller på epic ved en correction får derfor prepare() til fejlagtigt at afvise med krav om fornyet owner-accept i stedet for at genbygge og genteste mod det nye target. (2) I src/commands/delivery-github.ts forespørges pullRequest.reviewRequests slet ikke (så afventende review-anmodninger overses, når reviewDecision allerede er APPROVED), historiske CHANGES_REQUESTED-noder i pullRequest.reviews afvises selv når samme reviewer efterfølgende har godkendt (GitHub omskriver ikke tidligere review-noder til DISMISSED), og kun mergeQueueEntry===null kontrolleres frem for om destinationen kræver en ikke-understøttet mergeQueue før kø-indplacering. (3) Fuld historik (full ancestry) håndhæves ikke mod shallow clones/grafts (fx git rev-parse --is-shallow-repository). (4) Testdækningen mangler helt kørsel af provider='github' gennem refs(), prepare() og coordinateMerge() (inspect() videresender ikke en injicerbar Reader til githubStatus, og testen for blokering uden dual-CAS verificerer kun den fastkodede egenskab githubStatus().atomic===false uden at kalde coordinateMerge()), ligesom paginering af reviews og check-contexts, reelle pending CheckRun/StatusContext-tilstande, forkert baseRefName på GitHub, shallow repos og target-opdateringer med uvedkommende .wdd-filer ikke testes.",
+  "commit": "acd3552a71bba32ac8c38035bb47e60d6b548de8",
+  "evidence": "1e347e152d532760c2c0fbfedbda681787fae3bee597f26de60a49e80c36ad5c",
+  "subject": "delivery-003.gold.json.rejected.json",
+  "time": "2026-12-28T15:37:55.792Z"
+}
