@@ -3,7 +3,7 @@ ward: 4
 name: "Durable recovery and failed post-checks"
 epic: "delivery"
 review_mode: "delegated"
-status: "planned"
+status: "red"
 dependencies: ["delivery-003"]
 layer: "typescript"
 estimated_tests: 10
