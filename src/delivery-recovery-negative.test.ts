@@ -101,6 +101,8 @@ test("wrong external tree and missing acceptance data require a verified owner-d
   assert.equal(done.recovered,blocked.id);assert.equal(done.post.passed,1);assert.equal(f.tip(),fixed);
   assert.throws(()=>a.recover(f.input,request),/blocked|attempt/);
   f.git("merge-base","--is-ancestor",bad,fixed);
+  await revise(f,"after owner recovery");
+  assert.equal(a.deliver(f.input,"run").target,fixed);
 });
 test("wrong external parents persist a block",async t=>{
   const f=await setup(t),a=await api();
@@ -113,7 +115,7 @@ test("wrong external parents persist a block",async t=>{
 });
 test("crashes during merged and recheck preserve barriers and allow subsequent deliveries",async t=>{
   const f=await setup(t),a=await api();
-  process.env.WDD_TEST_SECRET="unrelated-environment-canary";
+
   assert.throws(()=>f.run(s=>{if(s==="merged")throw Error("crash");}),/crash/);
   const merged=f.tip();assert.equal(a.status(f.root).phase,"merged");
   f.fail();assert.throws(()=>a.deliver(f.input,"resume"),/blocked/);
@@ -126,6 +128,45 @@ test("crashes during merged and recheck preserve barriers and allow subsequent d
   assert.equal(second.phase,"verified");assert.equal(second.source,head);
   const third=await revise(f,"third accepted revision");
   const last=a.deliver(f.input,"run");assert.equal(last.target,second.actual);assert.equal(last.source,third);
-  assert.doesNotMatch(f.git("log","--format=%B",journal),/unrelated-environment-canary/);
-  assert.doesNotMatch(JSON.stringify(a.status(f.root)),/unrelated-environment-canary/);
+
+
+});
+
+import {fixture,route} from "./delivery-acceptance-test.test.js";
+import fs from "node:fs";
+test("signed owner repair after trust outage uses committed evidence and never logs credentials",async t=>{
+  const f=await fixture(t,true),a=await api();
+  f.git("config","wdd.repository",route.repository);f.git("config","wdd.localPR","7");
+  await f.accept();a.initialize(f.root);
+  const input={root:f.root,epic:"demo",pr:7,grant:route,provider:"local"};
+  const trust=process.env.WDD_REVIEW_TRUST!,key=process.env.WDD_REVIEW_KEY!;
+  const secret=fs.readFileSync(key,"utf8").split("\n")[1];
+  assert.throws(()=>a.deliver(input,"run",s=>{if(s==="submitted")delete process.env.WDD_REVIEW_TRUST;}),/accepted evidence/);
+  const b=a.status(f.root);assert.equal(b.phase,"blocked");
+  process.env.WDD_REVIEW_TRUST=trust;
+  const source=await revise(f,"signed correction");
+  const fixed=f.git("commit-tree",source+"^{tree}","-p",b.actual,"-p",source,"-m","repair");
+  f.git("update-ref","refs/heads/main",fixed,b.actual);
+  f.git("switch","-q","--detach",fixed);
+  const d={attempt:b.id,revision:fixed};
+  process.env.WDD_REVIEW_KEY=resolve(f.root,"../writer");
+  assert.throws(()=>a.recover(input,d),/owner/);
+  process.env.WDD_REVIEW_KEY=key;
+  f.git("remote","add","external","https://example.invalid/team/project");
+  assert.throws(()=>a.recover(input,d),/local|remote/);f.git("remote","remove","external");
+  const done=a.recover(input,d);assert.equal(done.phase,"verified");assert.ok(done.directive.signature);
+  const logs=f.git("log","--format=%B",journal)+JSON.stringify(a.status(f.root));
+  for(const value of [secret,key,trust,"PRIVATE KEY"])assert.ok(!logs.includes(value));
+});
+test("second-parent-only history cannot satisfy project ancestry",async t=>{
+  const f=await setup(t),a=await api();const ok=f.run();
+  const fake=f.git("commit-tree",f.target+"^{tree}","-p",f.target,"-p",ok.actual,"-m","ours");
+  f.git("update-ref","refs/heads/main",fake,ok.actual);
+  assert.throws(()=>a.deliver(f.input,"run"),/blocked/);assert.equal(a.status(f.root).actual,ok.actual);
+});
+test("resume cannot substitute an older accepted revision",async t=>{
+  const f=await setup(t),a=await api();await revise(f,"second");
+  assert.throws(()=>f.run(s=>{if(s==="intent")throw Error("interrupt");}),/interrupt/);
+  f.git("switch","-q","--detach",f.head);f.git("update-ref","refs/heads/epic",f.head);
+  assert.throws(()=>a.deliver(f.input,"resume"),/ancestry|descendant/);assert.equal(f.tip(),f.target);
 });

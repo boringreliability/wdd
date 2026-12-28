@@ -3,12 +3,12 @@ ward: 4
 name: "Durable recovery and failed post-checks"
 epic: "delivery"
 review_mode: "delegated"
-status: "gold"
+status: "red"
 dependencies: ["delivery-003"]
 layer: "typescript"
 estimated_tests: 10
 completed: null
-review_round: 1
+review_round: 2
 ---
 
 # delivery-004 · Durable recovery and failed post-checks

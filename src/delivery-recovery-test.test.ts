@@ -88,3 +88,26 @@ if(process.argv[1]?.endsWith("delivery-recovery-test.test.ts")){
     assert.equal(f.git("rev-list","--count",f.target+"..main","--first-parent"),"1");
   });
 }
+
+if(process.argv[1]?.endsWith("delivery-recovery-test.test.ts")){
+  for(const window of ["intent","submitted"])test("restore blocked "+window+" without duplicate submission",async t=>{
+    const f=await setup(t),a=await api();
+    assert.throws(()=>f.run(s=>{if(s===window)throw Error("interrupt");}),/interrupt/);
+    const tip=f.tip();
+    f.git("update-ref","refs/heads/main",f.target+"^",tip);
+    assert.throws(()=>a.deliver(f.input,"resume"),/blocked/);
+    assert.equal(a.status(f.root).phase,"blocked");
+    f.git("update-ref","refs/heads/main",tip);
+    let result;
+    try{result=a.deliver(f.input,"recheck");}catch(e){
+      if(!String(e).includes("project blocked, recheck required"))throw e;
+      assert.fail("RED_DELIVERY_RECOVERY restored intent cannot be reconciled");
+    }
+    if(window==="intent"){
+      assert.equal(result.phase,"intent");assert.equal(f.tip(),tip);
+      result=a.deliver(f.input,"resume");
+    }else assert.equal(result.actual,tip);
+    assert.equal(result.phase,"verified");
+    assert.equal(f.git("rev-list","--count",f.target+"..main","--first-parent"),"1");
+  });
+}
