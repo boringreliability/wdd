@@ -3,10 +3,167 @@
 An owner approves the scope of an epic once. A designated author writes
 tests and implements the ward. Two other agents decide whether Red and
 Gold meet that scope. The owner accepts the integrated result. The ordinary
-human workflow remains the default. This is a local Git protocol. It does
-not start agents, approve pull requests, merge branches or publish a release.
+human workflow remains the default. This is a local Git protocol. It
+only invokes reviewer adapters on explicit request. It cannot approve pull requests, merge branches or publish a release.
 
-## Trust and setup
+## Recorded decisions on a shared computer
+
+Use this option when you trust the people and programs sharing the checkout
+and want separate review decisions without managing identity keys. It works
+under one account. The receipts identify a declared role, evidence digest,
+revision, time and rationale. Someone who can rewrite the records can
+impersonate any participant, including the owner. Use signed reviews when
+you need authenticated provenance.
+
+Keep `review_mode: delegated`. Add this top-level field alongside `wards`
+and `integration` in the plan below, before owner approval.
+
+~~~json
+{
+  "approval": {
+    "mode": "recorded",
+    "owner": "dennis",
+    "reviewers": {
+      "peer": ["python3", "reviewer.py", "peer"],
+      "qa": ["python3", "reviewer.py", "qa"]
+    }
+  }
+}
+~~~
+
+Supply your own trusted adapters. Each invocation receives one JSON object on
+stdin with id, phase, reviewer, commit, evidence digest, round, spec, plan,
+scoped Git diff and checks (name, exit and decoded JSON). It must exit zero
+and write a JSON decision such as
+`{"decision":"approve","reason":"The CLI failed on the missing executable."}`
+or `{"decision":"reject","reason":"The test never invokes the public CLI."}`.
+Reject malformed, incomplete or suspicious material. Adapters run from the
+checkout with host permissions. Inspect commands, diff, test details and
+provider data handling before authorizing them. WDD strips its two signing
+variables but does not sandbox commands or redact project data.
+
+~~~sh
+# Owner approves the exact committed plan. Commit the new mandate and receipt.
+wdd epic approve demo --as dennis
+# Author starts Red, writes tests and commits them.
+wdd ward status demo-001 red
+# After committing the failing tests and status
+wdd review run demo-001 red
+wdd review request demo-001 red
+# Only after approval on that commit
+wdd ward status demo-001 approved
+wdd ward status demo-001 gold
+# Implement. Commit code, lifecycle changes and Red records.
+wdd review run demo-001 gold
+wdd review request demo-001 gold
+wdd complete demo-001 --parallel
+# Commit completion, integrate and commit regenerated progress.
+wdd review run demo integration
+# The owner inspects the final result.
+wdd epic accept demo --as dennis
+# Commit acceptance, then check internal consistency.
+wdd review verify demo --recorded
+~~~
+
+Stop on a nonzero exit. A rejection saves the reason and closes that round.
+Use `wdd ward status demo-001 red --feedback "reason"` to start another round.
+A failed command or malformed response leaves approval pending. The reviewer
+can retry against unchanged evidence. A request never advances ward status
+by itself. WDD enforces distinct lowercase role names within each ward.
+
+For agents operating their own terminals, omit the entire `reviewers` field.
+The designated reviewer inspects the evidence and runs
+`wdd review record demo-001 red --as peer "reason"` or
+`wdd review record demo-001 gold --as qa "reason"`. Configured adapters
+disable this manual route. Never run owner commands on the owner's behalf.
+
+## Structured rejections and a coverage retry
+
+Only the assigned reviewer classifies an objection. A configured adapter
+gets `rejectionCategories` in its packet. Return all applicable categories
+as a nonempty array of unique strings on rejection. For example,
+
+~~~json
+{"decision":"reject","reason":"The suite never exercises the upper bound.","categories":["insufficient_coverage"]}
+~~~
+
+Approvals still have only a decision and reason. A keyless manual reviewer
+or a signer can reject directly when there is no configured adapter.
+
+~~~sh
+# Recorded, manual reviewer
+wdd review reject demo-001 gold insufficient_coverage --as qa "Missing upper bound"
+# Signed reviewer with the assigned key
+WDD_REVIEW_KEY="$HOME/qa.pem" wdd review reject demo-001 gold implementation_defect,insufficient_coverage "Off by one and missing upper bound"
+~~~
+
+The rejection binds the revision, evidence digest, reviewer, categories,
+reason and time. Retain the report, `.rejected.json`, its `.sig` or
+`.receipt.json`, and the separate author feedback in Git. A recorded
+receipt checks consistency only. Anyone able to fabricate all records
+on a shared account can still impersonate a role. Do not mix the two modes.
+
+| Reviewer finding | Required response |
+| --- | --- |
+| `implementation_defect` | Reproduce on the unchanged rejected implementation, obtain Red approval and change implementation for Gold. |
+| `insufficient_coverage` | Only a sole Gold coverage finding under an opted-in plan permits the comparison below. |
+| `insufficient_evidence` | Keep normal failing Red and changed implementation requirements. Escalate if a valid failure cannot be demonstrated. |
+| `specification_conflict` | Stop for a new owner mandate. |
+| `scope_violation` | Stop for a new owner mandate. |
+
+Owner decisions take precedence over other categories. Mixed objections
+never enable the coverage exception. A later Red objection cannot loosen
+a Gold rejection. Unclassified responses from legacy adapters keep the
+ordinary gates. WDD never infers a category from prose or an author's
+`--feedback`. An accepted plan cannot be edited to opt in. Preserve its
+original history and obtain a fresh mandate on a separate baseline.
+
+### Owner-selected comparison
+
+Before approval, add this optional field inside the relevant ward plan:
+
+~~~json
+"retry": { "coverageTarget": "base" }
+~~~
+
+Use `base` for the implementation at mandate approval, or a full commit
+ID for a reviewed mutation. Retain that revision in a reachable Git ref
+on every runner. Only declared implementation paths come from that
+revision. Choose a target that builds, differs from rejected code and is
+relevant to the behavior under review. Without this option, Red still
+requires a failure on the current checkout and Gold a code change.
+With it, each retry must have a reviewer rejection in the previous round.
+
+1. Reopen Red with feedback as usual. Commit the prior records, ward state
+   and revised tests. Leave the implementation unchanged from rejected Gold
+   through the new Gold. Even a reverted implementation edit is disallowed.
+2. Run `wdd review run demo-001 red`. In a coverage retry the current test
+   check must pass. WDD also runs that same command in two disposable Git
+   worktrees at the new Red revision. Both use the owner-selected target.
+   One uses the rejected tests, the other the revised tests. They must be
+   self-contained or able to build their prerequisites in a fresh checkout.
+   These worktrees are not a sandbox. Run only on a trusted, isolated runner.
+3. The revised tests must produce more failing cases on the target, with
+   the required failure marker and exit 1. Old tests may already expose
+   some failures. Total cases cannot shrink and the new total must match
+   the passing run. Skips, malformed results and build failures do not count.
+4. The Red reviewer inspects the actual new assertions, the target's
+   relevance and the failure reasons. A higher count alone does not establish
+   that the tests address the objection. Both reviewers receive `retry`
+   (history and target), `revisedTests` and `comparison.before/after` with
+   check results. Full logs are retained in the Red report.
+5. Obtain a fresh Red decision, advance through approved and Gold, commit
+   the new records and lifecycle state, then run all Gold checks and obtain
+   a fresh Gold decision. The reviewed tests stay frozen. Complete and
+   integrate normally. No old approval can authorize either new decision.
+
+## Signed decisions
+
+Omitting `approval` preserves the signed protocol. Missing keys cannot
+activate recorded mode. Keep existing signed mandates and verification jobs
+unchanged. Use a new epic to change the approval method after a mandate.
+
+### Trust and setup
 
 Use a trusted WDD build and full Git history. Set `WDD_REVIEW_TRUST` to an
 absolute path outside the checkout containing the trusted public keys. Each
@@ -93,7 +250,7 @@ JSON object to stdout and diagnostic output to stderr. For example,
 {"passed": 2, "failed": 0, "skipped": 0, "detail": "two public CLI journeys"}
 ~~~
 
-Red runs only `test`. It must exit 1, report a failure, skip nothing and
+Ordinary Red runs only `test`. It must exit 1, report a failure, skip nothing and
 include the expected failure marker in its detail. The reviewer must
 confirm the failure is meaningful. Gold requires test, negative, regression
 and smoke. Every additional entry, including mutation when specified, is
@@ -102,7 +259,7 @@ exit zero, exercise at least one case, and report zero skips and failures.
 A smoke check should run the public entry point and verify its observable
 output. A count cannot establish the quality of a test.
 
-## Run one epic
+## Run one signed epic
 
 Commands below are split between roles. Use the same reviewed revision
 for collection, signing and transition. Transfer reports and signatures

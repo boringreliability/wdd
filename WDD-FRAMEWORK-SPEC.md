@@ -36,9 +36,12 @@ Specs, context, and status files are **living documents** that update as the pro
 
 ### 1.4 Human Is Architect
 
-Human checkpoints are the default. An owner may sign a scoped epic mandate
+Human checkpoints are the default. An owner may approve a scoped epic mandate
 for [Delegated Review](DELEGATED-REVIEW.md). Only then may separate reviewers
 approve Red and Gold with evidence. The owner accepts the integrated epic.
+Delegated plans default to signed evidence. A plan may explicitly opt into
+recorded decisions on a shared machine. These bind evidence and reviewer
+names to a commit without authenticating the person or model.
 The human transition table below describes the default mode.
 
 ### 1.5 Git Native
@@ -784,7 +787,7 @@ Use this skill when the user asks to:
 - NEVER modify a Complete ward without human approval
 - Keep CONTEXT.md read-only during ward work
 - ALWAYS include a must-not list in Ward specs
-- Require human approval or a signed delegated review at each gate
+- Require human approval or a delegated review under the approved plan at each gate
 - Read .wdd/CONTEXT.md at the start of every session
 ```
 

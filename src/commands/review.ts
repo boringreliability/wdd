@@ -4,8 +4,13 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
 import { parseFrontmatter } from "../frontmatter.js";
 import { normalizeWardId, parseWardId, resolveWardFile } from "../utils/ward-id.js";
+import {
+  categories, compareTests, executeCheck, rejectionCategories, resolveRetry,
+  type Check, type Comparison, type Rejection, type Retry, type RetryPolicy,
+} from "./review-retry.js";
 
 type Plan = {
+  retry?: RetryPolicy;
   author: string;
   red: string;
   gold: string;
@@ -14,9 +19,12 @@ type Plan = {
   failure: string;
   checks: Record<string, string[]>;
 };
-type Policy = { integration: string[]; wards: Record<string, Plan> };
+type Policy = {
+  approval?: { mode: "recorded"; owner: string; reviewers?: Record<string, string[]> };
+  integration: string[];
+  wards: Record<string, Plan>;
+};
 type Phase = "red" | "gold" | "integration";
-type Check = { name: string; argv: string[]; exit: number | null; stdout: string; stderr: string };
 type Run = {
   id: string;
   phase: Phase;
@@ -24,6 +32,8 @@ type Run = {
   commit: string;
   mandate: string;
   red?: string;
+  retry?: Retry;
+  comparison?: Comparison;
   time: string;
   node: string;
   platform: string;
@@ -155,6 +165,23 @@ function checkResult(check: Check, failure?: string) {
   );
 }
 
+function checkComparison(comparison: Comparison | undefined, plan: Plan, current: Check) {
+  requireThat(comparison?.before && comparison.after, "missing coverage evidence");
+  const { before, after } = comparison;
+  for (const trial of [before, after]) {
+    requireThat(trial.name === "test" && JSON.stringify(trial.argv) === JSON.stringify(plan.checks.test),
+      "wrong coverage command");
+  }
+  checkResult(before, before.exit === 0 ? undefined : plan.failure);
+  checkResult(after, plan.failure);
+  const old = JSON.parse(before.stdout);
+  const revised = JSON.parse(after.stdout);
+  const passing = JSON.parse(current.stdout);
+  requireThat(revised.failed > old.failed && passing.passed >= old.passed + old.failed &&
+    revised.failed + revised.passed === passing.passed,
+    "changed tests must expose additional failures on the coverage target");
+}
+
 function wardSpec(source: string) {
   const { frontmatter, body } = parseFrontmatter(source);
   delete frontmatter.status;
@@ -169,7 +196,8 @@ class Review {
   readonly policy: Policy;
   readonly folder: string;
   readonly mandateFile: string;
-  readonly trust!: Trust;
+  readonly trust?: Trust;
+  readonly owner?: string;
   readonly policyHash: string;
   readonly specs = new Map<string, string>();
 
@@ -181,6 +209,12 @@ class Review {
     this.mandateFile = path.join(this.folder, "mandate.json");
     const prefix = path.join(root, ".wdd", "epics", slug);
     this.policy = json(prefix + ".review.json");
+    // A missing approval setting always selects the original signed protocol.
+    if (this.policy.approval !== undefined) {
+      const a = this.policy.approval;
+      requireThat(a?.mode === "recorded" && text(a.owner), "unknown approval mode or missing owner");
+      this.owner = a.owner;
+    }
     checkCommand(this.policy.integration, "integration");
     const used = new Set<string>();
     for (const [id, p] of Object.entries(this.policy.wards)) {
@@ -192,6 +226,22 @@ class Review {
       this.specs.set(id, path.relative(root, file).split(path.sep).join("/"));
       const roles = [p.author, p.red, p.gold];
       requireThat(roles.every(text) && new Set(roles).size === 3, "three distinct agents required");
+      if (this.owner) {
+        const reviewers = this.policy.approval?.reviewers;
+        if (reviewers !== undefined) {
+          requireThat(reviewers && typeof reviewers === "object", "missing reviewer commands");
+          for (const id of [p.red, p.gold]) checkCommand(reviewers[id], "reviewer " + id);
+        }
+        const ids = [...roles, this.owner];
+        requireThat(ids.every(id => /^[a-z0-9][a-z0-9_.-]*$/.test(id)) &&
+          new Set(ids).size === 4, "four distinct lowercase role names required");
+      }
+      if (p.retry !== undefined) {
+        const target = p.retry?.coverageTarget;
+        requireThat(target === "base" || (typeof target === "string" && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(target)),
+          "coverageTarget must be base or a full mutation commit");
+        if (target !== "base") git(root, "cat-file", "-e", target + "^{commit}");
+      }
       requireThat(text(p.failure), "specify the expected Red failure");
       for (const name of ["test", "negative", "regression", "smoke"])
         checkCommand(p.checks[name], name);
@@ -225,19 +275,57 @@ class Review {
         [...this.specs.values()].map((f) => wardSpec(read(path.join(root, f)))),
       ]),
     );
-    if (planOnly) return;
-    this.trust = json(external(root, "WDD_REVIEW_TRUST"));
-    const keys = [this.trust.owner, ...Object.values(this.trust.agents)];
+    if (planOnly || this.owner) return;
+    const trust: Trust = json(external(root, "WDD_REVIEW_TRUST"));
+    this.trust = trust;
+    const keys = [trust.owner, ...Object.values(trust.agents)];
     requireThat(keys.length === new Set(keys).size, "distinct signing keys required");
     keys.forEach(publicKey);
     for (const p of Object.values(this.policy.wards)) {
       for (const who of [p.author, p.red, p.gold])
-        requireThat(Object.hasOwn(this.trust.agents, who), "unknown agent " + who);
+        requireThat(Object.hasOwn(trust.agents, who), "unknown agent " + who);
     }
   }
 
   roster() {
-    return digest(JSON.stringify([this.trust.owner, ...Object.entries(this.trust.agents).sort()]));
+    if (this.owner) {
+      const roles = Object.entries(this.policy.wards).map(([id, p]) => [id, p.author, p.red, p.gold]);
+      return digest(JSON.stringify([this.owner, roles]));
+    }
+    return digest(JSON.stringify([this.trust!.owner, ...Object.entries(this.trust!.agents).sort()]));
+  }
+  approvalPath(file: string) {
+    if (!this.owner) return file + ".sig";
+    return file + (file.endsWith(".rejected.json") ? ".receipt.json" : ".approval.json");
+  }
+  // These receipts catch stale or edited evidence. Names are self-declared.
+  // Never use them as a substitute for authenticating a signed plan.
+  decision(file: string, commit: string, reviewer?: string, note?: string, actor?: string) {
+    if (!this.owner) {
+      const key = reviewer ? this.trust!.agents[reviewer] : this.trust!.owner;
+      return attest(this.root, file, key, note);
+    }
+    const expected = reviewer ?? this.owner;
+    const receipt = this.approvalPath(file);
+    const evidence = digest(read(file));
+    requireThat(!fs.existsSync(file + ".sig"), "approval mode conflict with signed evidence");
+    if (note !== undefined) {
+      requireThat(actor === expected, "expected --as " + expected);
+      requireThat(text(note), "a review note is required");
+      requireThat(!fs.existsSync(receipt), "already recorded for this round");
+      write(receipt, {
+        mode: "recorded", actor, note, commit, evidence,
+        subject: path.basename(file), time: new Date().toISOString(),
+      });
+    }
+    requireThat(fs.existsSync(receipt), "missing approval for " + path.basename(file));
+    const saved = json(receipt);
+    requireThat(
+      saved.mode === "recorded" && saved.actor === expected && text(saved.note) &&
+      saved.commit === commit && saved.evidence === evidence &&
+      saved.subject === path.basename(file) && text(saved.time) && Number.isFinite(Date.parse(saved.time)),
+      "invalid approval for " + path.basename(file),
+    );
   }
   head() {
     return git(this.root, "rev-parse", "HEAD").trim();
@@ -268,31 +356,40 @@ class Review {
       .split("\0")
       .filter(Boolean);
   }
-  approve() {
+  approve(actor?: string) {
     this.clean();
     for (const id of this.specs.keys())
       requireThat(
         this.state(id).status === "planned",
         "approve the epic before starting its wards",
       );
-    const key = read(external(this.root, "WDD_REVIEW_KEY"));
-    requireThat(createPublicKey(key).equals(publicKey(this.trust.owner)), "owner key required");
+    if (this.owner) {
+      requireThat(actor === this.owner, "expected --as " + this.owner);
+      requireThat(!fs.existsSync(this.approvalPath(this.mandateFile)) &&
+        !fs.existsSync(this.mandateFile + ".sig"), "existing approval for this epic");
+    } else {
+      const key = read(external(this.root, "WDD_REVIEW_KEY"));
+      requireThat(createPublicKey(key).equals(publicKey(this.trust!.owner)), "owner key required");
+    }
     requireThat(
       !fs.existsSync(this.mandateFile),
       "existing mandate, use a new epic for revised scope",
     );
+    const base = this.head();
     write(this.mandateFile, {
+      ...(this.owner ? { mode: "recorded" } : {}),
       epic: this.slug,
-      base: this.head(),
+      base,
       policy: this.policyHash,
       roster: this.roster(),
     });
-    attest(this.root, this.mandateFile, this.trust.owner, "Approved epic and verification plan");
+    this.decision(this.mandateFile, base, undefined, "Approved epic and verification plan", actor);
   }
   mandate() {
     requireThat(fs.existsSync(this.mandateFile), "missing owner mandate for " + this.slug);
-    attest(this.root, this.mandateFile, this.trust.owner);
-    const m: Mandate = json(this.mandateFile);
+    const m: Mandate & { mode?: string } = json(this.mandateFile);
+    requireThat(m.mode === this.policy.approval?.mode, "approval mode changed since mandate");
+    this.decision(this.mandateFile, m.base);
     requireThat(
       m.epic === this.slug && m.policy === this.policyHash,
       "epic scope, ward or checks changed since approval",
@@ -328,8 +425,7 @@ class Review {
     requireThat(Number.isSafeInteger(round) && Number(round) >= 0, "invalid review round");
     return Number(round);
   }
-  filename(id: string, phase: Phase) {
-    const round = this.round(id, phase);
+  filename(id: string, phase: Phase, round = this.round(id, phase)) {
     return path.join(this.folder, id + (round ? "." + round : "") + "." + phase + ".json");
   }
   commands(id: string, phase: Phase) {
@@ -337,7 +433,160 @@ class Review {
     const checks = this.policy.wards[id].checks;
     return phase === "red" ? { test: checks.test } : checks;
   }
-  check(id: string, phase: Phase, current: boolean, note?: string): Run {
+  // Author feedback is never a routing input. A typed rejection binds the
+  // reviewer's classification to this exact report, revision and mandate.
+  reject(id: string, phase: "red" | "gold", value: unknown, reason: string, actor?: string) {
+    const reviewer = this.policy.wards[id][phase];
+    requireThat(text(reason), "expected rejection reason");
+    const list = categories(value);
+    const file = this.filename(id, phase);
+    const rejected = file + ".rejected.json";
+    requireThat(!fs.existsSync(this.approvalPath(file)) && !fs.existsSync(rejected) &&
+      !fs.existsSync(this.approvalPath(rejected)), "already decided for this round");
+    const run = this.check(id, phase, true, undefined, undefined, true);
+    if (this.owner) requireThat(actor === reviewer, "expected --as " + reviewer);
+    else requireThat(createPublicKey(read(external(this.root, "WDD_REVIEW_KEY")))
+      .equals(publicKey(this.trust!.agents[reviewer])), "wrong signing key for this role");
+    write(rejected, { reviewer, commit: run.commit, evidence: digest(read(file)),
+      time: new Date().toISOString(), reason, categories: list });
+    this.decision(rejected, run.commit, reviewer, reason, actor);
+  }
+
+  retry(id: string, phase: Phase, commit: string, base: string): Retry | undefined {
+    if (phase === "integration") return;
+    const plan = this.policy.wards[id];
+    const count = this.round(id, phase);
+    if (!count) return;
+    requireThat(count <= fs.readdirSync(this.folder).length || !plan.retry, "missing rejection history");
+    const history: Rejection[] = [];
+    let prior = base;
+    for (let round = 0; round < count; round++) {
+      const decisions = (["red", "gold"] as const).filter(stage =>
+        fs.existsSync(this.filename(id, stage, round) + ".rejected.json"));
+      // Old workflows could reopen without a reviewer decision. These
+      // transitions can never authorize an exception.
+      if (!plan.retry && !decisions.length) continue;
+      requireThat(decisions.length === 1, "expected one reviewer rejection per retry");
+      const stage = decisions[0];
+      const file = this.filename(id, stage, round);
+      const rejected = file + ".rejected.json";
+      const decision = json(rejected);
+      if (!plan.retry && decision.categories === undefined &&
+          !fs.existsSync(this.approvalPath(rejected))) continue;
+      const run: Run = json(file);
+      const reviewer = plan[stage];
+      requireThat(run.id === id && run.phase === stage && run.round === round &&
+        run.mandate === digest(read(this.mandateFile)) && run.commit === decision.commit &&
+        decision.reviewer === reviewer && text(decision.reason) &&
+        decision.evidence === digest(read(file)) && !fs.existsSync(this.approvalPath(file)),
+        "invalid rejection history");
+      this.ancestor(prior, run.commit);
+      prior = run.commit;
+      const list = decision.categories === undefined ? undefined : categories(decision.categories);
+      if (list || fs.existsSync(this.approvalPath(rejected))) {
+        this.decision(rejected, run.commit, reviewer);
+        requireThat(list, "missing rejection categories");
+      } else requireThat(this.owner, "unsigned rejection");
+      if (stage === "gold") {
+        const red = this.filename(id, "red", round);
+        requireThat(run.red === digest(read(red)), "changed rejected round Red");
+        this.decision(red, json(red).commit, plan.red);
+      }
+      history.push({round, phase: stage, commit: run.commit, reviewer,
+        reason: decision.reason, categories: list, digest: digest(read(rejected))});
+    }
+    if (!history.length) return;
+    this.ancestor(prior, commit);
+    const retry = resolveRetry(history, plan.retry, base);
+    const gold = [...history].reverse().find(r => r.phase === "gold");
+    if (gold && phase === "red" && (plan.retry || gold.categories)) {
+      const delta = this.changed(gold.commit, commit);
+      requireThat(plan.tests.some(f => delta.includes(f)), "retry needs changed tests");
+      requireThat(!plan.files.some(f => delta.includes(f)), "changed rejected implementation");
+    }
+    if (retry.coverage) {
+      const { rejected, target } = retry.coverage;
+      const paths = plan.files.map(f => ":(literal)" + f);
+      requireThat(!git(this.root, "diff", "--name-only", "--no-renames", rejected, commit, "--", ...paths),
+        "coverage retry changed implementation");
+      requireThat(!git(this.root, "log", "-1", "--full-history", "--format=%H",
+        rejected + ".." + commit, "--", ...paths), "coverage retry changed implementation");
+      const targetChanges = this.changed(target, rejected);
+      requireThat(plan.files.some(f => targetChanges.includes(f)),
+        "coverage target must differ from rejected implementation");
+      const last = history[history.length - 1];
+      const revised = this.changed(last.commit, commit);
+      requireThat(plan.tests.some(f => revised.includes(f)),
+        "coverage retry needs newly revised tests");
+    }
+    return retry;
+  }
+
+  request(id: string, phase: "red" | "gold") {
+    const plan = this.policy.wards[id];
+    const reviewer = plan[phase];
+    const cmd = this.policy.approval?.reviewers?.[reviewer];
+    requireThat(cmd, "no reviewer command for " + reviewer);
+    const file = this.filename(id, phase);
+    const rejected = file + ".rejected.json";
+    requireThat(!fs.existsSync(rejected), "review rejected, start a new Red round");
+    requireThat(!fs.existsSync(this.approvalPath(file)), "already approved for this round");
+    const evidence = digest(read(file));
+    const run = this.check(id, phase, true, undefined, undefined, true);
+    const base = this.mandate().base;
+    const comparison: Comparison | undefined = run.retry?.coverage
+      ? (phase === "red" ? run : json(this.filename(id, "red"))).comparison : undefined;
+    const packet = {
+      id, phase, reviewer, commit: run.commit, evidence, round: run.round,
+      rejectionCategories,
+      ...(run.retry ? { retry: run.retry } : {}),
+      ...(run.retry?.coverage ? {
+        revisedTests: git(this.root, "diff", "--no-ext-diff", "--no-textconv",
+          run.retry.coverage.rejected, run.commit, "--", ...plan.tests.map(f => ":(literal)" + f)),
+        comparison: Object.fromEntries(Object.entries(comparison!).map(([key, check]) =>
+          [key, { exit: check.exit, result: JSON.parse(check.stdout) }])),
+      } : {}),
+      spec: read(path.join(this.root, this.specs.get(id)!)),
+      plan,
+      diff: git(this.root, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+        base, run.commit, "--", ...[...plan.tests, ...plan.files].map(f => ":(literal)" + f)),
+      checks: run.checks.map(({name, exit, stdout}) => ({name, exit, result: JSON.parse(stdout)})),
+    };
+    const env = { ...process.env };
+    delete env.WDD_REVIEW_KEY;
+    delete env.WDD_REVIEW_TRUST;
+    const result = spawnSync(cmd[0], cmd.slice(1), {
+      cwd: this.root, encoding: "utf8", input: JSON.stringify(packet), env,
+      timeout: 660000, maxBuffer: 1024 * 1024,
+    });
+    if (result.error) throw result.error;
+    requireThat(result.status === 0, "reviewer command failed: " + reviewer + " " + result.stderr.slice(-500));
+    let answer;
+    try {
+      answer = JSON.parse(result.stdout);
+    } catch {
+      throw new Error("Expected a JSON review decision from " + reviewer);
+    }
+    requireThat(answer && ["approve", "reject"].includes(answer.decision) && text(answer.reason),
+      "invalid decision from " + reviewer);
+    requireThat(!("category" in answer) && (answer.decision === "reject" || !("categories" in answer)),
+      "invalid decision categories");
+    if ("categories" in answer) requireThat(Object.keys(answer).every(k =>
+      ["decision", "reason", "categories"].includes(k)), "unexpected structured decision field");
+    this.clean();
+    requireThat(this.head() === run.commit && digest(read(file)) === evidence,
+      "commit or evidence changed during review");
+    if (answer.decision === "reject") {
+      if (answer.categories !== undefined) {
+        this.reject(id, phase, answer.categories, answer.reason, reviewer);
+      } else write(rejected, { reviewer, commit: run.commit, evidence, time: new Date().toISOString(),
+        reason: answer.reason });
+      throw new Error(reviewer + " rejected " + phase + ": " + answer.reason);
+    }
+    this.check(id, phase, true, answer.reason, reviewer);
+    console.log(reviewer + " approved " + phase + ": " + answer.reason);
+  }
+  check(id: string, phase: Phase, current: boolean, note?: string, actor?: string, pending = false): Run {
     const m = this.mandate();
     const file = this.filename(id, phase);
     requireThat(fs.existsSync(file), "missing " + phase + " evidence for " + id);
@@ -363,6 +612,8 @@ class Review {
       this.clean();
       requireThat(this.head() === run.commit, "stale " + phase + " evidence");
     }
+    const retry = this.retry(id, phase, run.commit, m.base);
+    requireThat(JSON.stringify(retry) === JSON.stringify(run.retry), "changed retry evidence");
     if (phase === "integration") this.allComplete(run.commit);
     else {
       const plan = this.policy.wards[id];
@@ -382,10 +633,9 @@ class Review {
         this.ancestor(red.commit, run.commit);
         const delta = this.changed(red.commit, run.commit);
         requireThat(!plan.tests.some((f) => delta.includes(f)), "reviewed tests changed");
-        requireThat(
-          plan.files.some((f) => delta.includes(f)),
-          "no implementation change since Red",
-        );
+        const changed = plan.files.some(f => delta.includes(f));
+        if (retry?.coverage) requireThat(!changed, "coverage retry changed implementation");
+        else requireThat(changed, "no implementation change since Red");
       }
     }
     const commands = Object.entries(this.commands(id, phase));
@@ -396,11 +646,14 @@ class Review {
         result.name === name && JSON.stringify(result.argv) === JSON.stringify(argv),
         "wrong command for " + name,
       );
-      checkResult(result, phase === "red" ? this.policy.wards[id].failure : undefined);
+      checkResult(result, phase === "red" && !retry?.coverage ? this.policy.wards[id].failure : undefined);
     });
-    const key =
-      phase === "integration" ? this.trust.owner : this.trust.agents[this.policy.wards[id][phase]];
-    attest(this.root, file, key, note);
+    if (phase === "red" && retry?.coverage)
+      checkComparison(run.comparison, this.policy.wards[id], run.checks[0]);
+    else requireThat(run.comparison === undefined, "unexpected comparison");
+    const reviewer = phase === "integration" ? undefined : this.policy.wards[id][phase];
+    requireThat(!fs.existsSync(file + ".rejected.json"), "missing approval: rejected");
+    if (!pending) this.decision(file, run.commit, reviewer, note, actor);
     return run;
   }
   allComplete(commit: string) {
@@ -421,7 +674,7 @@ class Review {
       commit = this.head();
     this.scope(m.base, commit);
     requireThat(
-      !fs.existsSync(this.filename(this.slug, "integration") + ".sig"),
+      !fs.existsSync(this.approvalPath(this.filename(this.slug, "integration"))),
       "epic already accepted",
     );
     if (phase === "integration") this.allComplete(commit);
@@ -430,6 +683,8 @@ class Review {
       if (phase === "gold") this.check(id, "red", false);
     }
     const file = this.filename(id, phase);
+    requireThat(!fs.existsSync(this.approvalPath(file)), "already approved for this round");
+    requireThat(!fs.existsSync(file + ".rejected.json"), "review rejected, start a new Red round");
     const run: Run = {
       id,
       phase,
@@ -442,36 +697,29 @@ class Review {
       checks: [],
     };
     if (phase === "gold") run.red = digest(read(this.filename(id, "red")));
-    const env = { ...process.env };
-    delete env.WDD_REVIEW_KEY;
-    delete env.WDD_REVIEW_TRUST;
+    run.retry = this.retry(id, phase, commit, m.base);
     for (const [name, argv] of Object.entries(this.commands(id, phase))) {
-      const result = spawnSync(argv[0], argv.slice(1), {
-        cwd: this.root,
-        env,
-        encoding: "utf8",
-        timeout: 300000,
-        maxBuffer: 8 * 1024 * 1024,
-      });
-      if (result.error) throw result.error;
-      const check = {
-        name,
-        argv,
-        exit: result.status,
-        stdout: result.stdout,
-        stderr: result.stderr,
-      };
+      const check = executeCheck(this.root, name, argv);
       run.checks.push(check);
       this.clean();
       requireThat(commit === this.head(), "revision changed during review");
       write(file, run);
-      checkResult(check, phase === "red" ? this.policy.wards[id].failure : undefined);
+      checkResult(check, phase === "red" && !run.retry?.coverage ? this.policy.wards[id].failure : undefined);
     }
-    console.log("Review the recorded evidence before signing:", file);
+    if (phase === "red" && run.retry?.coverage) {
+      const plan = this.policy.wards[id];
+      run.comparison = compareTests(this.root, commit, run.retry.coverage, plan);
+      this.clean();
+      requireThat(commit === this.head(), "revision changed during comparison");
+      write(file, run);
+      checkComparison(run.comparison, plan, run.checks[0]);
+    }
+    console.log("Inspect the evidence before approval:", file);
   }
 }
 
-export async function reviewCommand(root: string, [action, id, phase, note]: string[]) {
+export async function reviewCommand(root: string, args: string[]) {
+  const [action, id, phase, note, actor, reason] = args;
   if (action === "keygen") {
     const file = external(root, "WDD_REVIEW_KEY");
     const keys = generateKeyPairSync("ed25519");
@@ -485,6 +733,8 @@ export async function reviewCommand(root: string, [action, id, phase, note]: str
   requireThat(text(id), "expected ward id or epic slug");
   if (action === "verify") {
     const review = new Review(root, id);
+    requireThat(review.owner ? phase === "--recorded" && args.length === 3 : args.length === 2,
+      review.owner ? "use verify <epic> --recorded for unauthenticated approvals" : "expected signed verification");
     const accepted = review.check(id, "integration", false);
     review.clean();
     const delta = review.changed(accepted.commit, review.head());
@@ -497,13 +747,16 @@ export async function reviewCommand(root: string, [action, id, phase, note]: str
       ),
       "changes since epic acceptance",
     );
-    console.log("Verified owner acceptance at", accepted.commit);
+    console.log(review.owner ? "Checked recorded acceptance (identity unverified) at" :
+      "Verified owner acceptance at", accepted.commit);
     return;
   }
   if (action === "approve" || action === "accept") {
     const review = new Review(root, id);
-    if (action === "approve") review.approve();
-    else review.check(id, "integration", true, "Accepted integrated epic");
+    requireThat(review.owner ? phase === "--as" && note === review.owner && args.length === 4 :
+      args.length === 2, review.owner ? "expected --as " + review.owner : "use signed owner credentials");
+    if (action === "approve") review.approve(note);
+    else review.check(id, "integration", true, "Accepted integrated epic", note);
   } else {
     requireThat(
       phase === "red" || phase === "gold" || phase === "integration",
@@ -511,14 +764,29 @@ export async function reviewCommand(root: string, [action, id, phase, note]: str
     );
     const review = new Review(root, phase === "integration" ? id : (parseWardId(id)?.epic ?? ""));
     if (action === "run") return review.run(id, phase);
-    requireThat(
-      action === "sign" && phase !== "integration" && text(note),
-      "use review sign <ward> red|gold <note>",
-    );
+    requireThat(phase !== "integration", "only the epic owner can accept integration");
+    if (review.policy.approval?.reviewers) {
+      requireThat(review.state(id).status === phase, "ward must be in " + phase);
+      requireThat(action === "request" && args.length === 3, "use review request <ward> red|gold");
+      return review.request(id, phase);
+    }
+    if (action === "reject") {
+      requireThat(review.state(id).status === phase, "ward must be in " + phase);
+      requireThat(review.owner ? args.length === 7 && args[4] === "--as" : args.length === 5,
+        "use review reject <ward> <phase> <categories> [--as <reviewer>] <reason>");
+      return review.reject(id, phase, note.split(","), args[args.length - 1], review.owner ? args[5] : undefined);
+    }
+    if (review.owner) {
+      requireThat(action === "record" && note === "--as" && args.length === 6 && text(reason),
+        "use review record <ward> red|gold --as <agent> <note>");
+    } else {
+      requireThat(action === "sign" && args.length === 4 && text(note),
+        "use review sign <ward> red|gold <note>");
+    }
     requireThat(review.state(id).status === phase, "ward must be in " + phase);
-    review.check(id, phase, true, note);
+    review.check(id, phase, true, review.owner ? reason : note, actor);
   }
-  console.log("Recorded", action, id, phase ?? "");
+  console.log("Recorded", action, id, phase === "--as" ? note : (phase ?? ""));
 }
 
 export function reviewGate(root: string, file: string, target: string, validate = false) {
@@ -540,7 +808,7 @@ export function reviewGate(root: string, file: string, target: string, validate 
   r.state(id);
   const m = r.mandate();
   if (!validate)
-    requireThat(!fs.existsSync(r.filename(slug, "integration") + ".sig"), "epic already accepted");
+    requireThat(!fs.existsSync(r.approvalPath(r.filename(slug, "integration"))), "epic already accepted");
   if (target === "blocked" || target === "planned") return true;
   for (const token of fm.dependencies as unknown[]) {
     const dep = resolveWardFile(root, normalizeWardId(token, slug));
@@ -558,7 +826,7 @@ export function reviewGate(root: string, file: string, target: string, validate 
     const gold = r.check(id, "gold", !validate);
     if (validate) {
       const final = r.filename(slug, "integration");
-      if (fs.existsSync(final + ".sig")) r.check(slug, "integration", false);
+      if (fs.existsSync(r.approvalPath(final))) r.check(slug, "integration", false);
       else {
         r.scope(m.base, r.head());
         const plan = r.policy.wards[id];

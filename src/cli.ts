@@ -81,10 +81,14 @@ Commands:
   ward reopen         Reopen a completed Ward
   complete            Complete a Ward [--parallel]
   epic create         Create a new Epic
-  epic approve|accept <slug>  Sign a delegated mandate or integrated result
-  review verify <slug>  Check signed epic acceptance at integration
+  epic approve|accept <slug> [--as <owner>]  Approve scope or accept integration
+  review verify <slug> [--recorded]  Verify signed or inspect recorded acceptance
   review keygen       Create an external signing key, print its public key
   review run <ward> red|gold  Record mandatory checks for independent review
+  review request <ward> red|gold  Ask the configured reviewer for a decision
+  review record <ward> red|gold --as <agent> <note>  Record a keyless manual decision
+  review reject <ward> red|gold <categories> [--as <reviewer>] <reason>
+                      Assigned reviewer only. Use comma-separated categories.
   review sign <ward> red|gold <note>  Sign the recorded evidence
   review run <slug> integration  Collect evidence for human acceptance
   session             Assemble context [--epic <slug>] [--ward <id>] [--worktrees]

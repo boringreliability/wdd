@@ -11,15 +11,17 @@ Start with `wdd session --ward <id>`. Treat CONTEXT.md as read-only.
 Use `wdd handoff <id> --agent <name> --note "next action"` for one current
 note. Use separate worktrees. Never interpret a handoff as approval.
 
-Only for a delegated epic with a signed owner mandate, follow this path
-instead of the default human checkpoints below. Stay within the approved
-paths. Set ward status red, commit failing tests, run `wdd review run <id> red` and ask the designated
-Red reviewer to inspect the failure and sign with `wdd review sign <id> red "reason"`.
-Advance to approved and gold, implement and commit. Repeat run and sign for gold
-with a different reviewer. Never sign your own implementation or use another
-role's key. Require the real smoke check and all mandatory checks. Run
-`wdd complete <id> --parallel` after verification. Leave integration and
-acceptance to the owner. Escalate scope changes or missing evidence.
+For a delegated epic, wait for the owner mandate. Stay inside its scope.
+Commit the failing tests in Red. Run `wdd review run <id> red`. In a recorded
+plan with reviewer commands, use `wdd review request <id> red` for the
+assigned agent's decision. With manual recorded reviewers, the assigned
+agent uses `wdd review record <id> red --as <agent> "reason"`. Signed plans
+still require `wdd review sign <id> red "reason"` from the reviewer.
+Only after approval, advance to approved and gold, implement and commit.
+Repeat collection and review for gold with a different reviewer. Never
+approve your own work, impersonate another role or override a rejection.
+Run `wdd complete <id> --parallel` after verification. Leave epic approval
+and acceptance to the owner. Escalate scope changes or missing evidence.
 
 ## Default human review
 
