@@ -106,5 +106,7 @@ test("mode, rename and edit in separate commits remain violations even after res
   f.git("mv",report+".moved",report);f.put(report,"{}");f.commit();
   f.git("restore","--source",old,"--staged","--worktree","--",report);f.commit();
   const {head}=await second(f);
-  assert.throws(()=>verifyDelivery(f.root,"second",head,config,route),/immutable|historical evidence/);
+  try { verifyDelivery(f.root,"second",head,config,route); }
+  catch(e) { assert.match(String(e),/immutable|historical evidence/);return; }
+  assert.fail("RED_DELIVERY_ACCEPTANCE restored signed evidence mutation was accepted");
 });

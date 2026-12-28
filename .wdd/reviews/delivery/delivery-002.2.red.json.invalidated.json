@@ -1,0 +1,40 @@
+{
+  "type": "red_invalidated",
+  "id": "delivery-002",
+  "round": 2,
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "commit": "6ee169689fa50066de5b6867a9869dec13b85477",
+  "history": {
+    "delivery-002.1.gold.json": "c01f3e2685f2ac06ae6265b3e9cc78dddd701c44693a543e6f16fd9751505a81",
+    "delivery-002.1.gold.json.rejected.json": "064fee462148b5305db1d582257ed18fa29314e8f962c52245c84b5a8558c5d2",
+    "delivery-002.1.gold.json.rejected.json.receipt.json": "a1fa129ecd0990340206d3a86d12d61fc6ca8fbb4180e31cff883d3a4bac3a03",
+    "delivery-002.1.red.json": "e8878593fe782fc9f715a3acb4622450a2d024346051f34bd105377cdd7c0a52",
+    "delivery-002.1.red.json.approval.json": "59f3640a0e7a1dcef5c267dff5393e9de6ea53d1c5f155993b6ee57632e06fec",
+    "delivery-002.1.red.json.rejection.json": "301680e15508ca8077604aa7a5509b72108c13f689751eef01e36dc692ce64b1",
+    "delivery-002.red.json": "59ea6341734e30418d658a92117e7b7d06c2ce59e7a7afa24631e11cd162e288",
+    "delivery-002.red.json.rejected.json": "6a9836ff9d2d10779d1c23b4c848faac3b7da1d32441be16badba33ee69065ab",
+    "delivery-002.red.json.rejected.json.receipt.json": "692c375f66c404c76ed97161443e3a91c6893d93b0c37a6a093cd16ef2c3341a",
+    "delivery-002.red.json.rejection.json": "6854b7e057b41fe5820869ed8540ccbe266b9c003edc49ca532bcd145f215372"
+  },
+  "author": "codex",
+  "red": "6e57a45ceadb106176f1ca657051b72d456ba8bccce4dd7c1532d76eade86205",
+  "approval": "adfe07c3854e13d8d50e22cafdc87ade9e45e3aa29cb70ba5d436d4340da790b",
+  "check": "negative",
+  "test": "src/delivery-acceptance-negative.test.ts",
+  "caseName": "mode, rename and edit in separate commits remain violations even after restore",
+  "diagnosis": "Delegated review: use signed owner credentials",
+  "expected": "RED_DELIVERY_ACCEPTANCE restored signed evidence mutation was accepted",
+  "reason": "The signed fixture uses recorded owner credentials in second(), preventing the historical mutation assertion from running.",
+  "before": {
+    "name": "negative",
+    "argv": [
+      "node",
+      ".wdd/delivery-check.mjs",
+      "negative",
+      "delivery-002"
+    ],
+    "exit": 1,
+    "stdout": "{\"passed\":6,\"failed\":1,\"skipped\":0,\"detail\":\"negative 7 tests\"}\n",
+    "stderr": "\nadded 9 packages in 994ms\nnpm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   esbuild@0.27.4 (postinstall: node install.js)\nnpm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nmode, rename and edit in separate commits remain violations even after restore Delegated review: use signed owner credentials\n"
+  }
+}

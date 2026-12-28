@@ -70,7 +70,7 @@ export async function fixture(t:TestContext, signed=false, delivery:unknown=rout
     await invoke("writer","run","demo","integration");
   };
   const accept=async()=>{await integrate();await owner("accept");return commit();};
-  return {root,put,read,git,commit,owner,integrate,accept};
+  return {root,put,read,git,commit,owner,integrate,accept,invoke,signed};
 }
 
 if (process.argv[1]?.endsWith("delivery-acceptance-test.test.ts")) {
@@ -95,21 +95,24 @@ export async function second(f:Awaited<ReturnType<typeof fixture>>){
   f.put(".wdd/epics/second.review.json",f.read(".wdd/epics/demo.review.json").replace("demo-001","second-001"));
   f.put("check.cjs",f.read("check.cjs").replace("existsSync('app')","readFileSync('app','utf8')==='updated'"));
   f.commit();
-  const review=(...args:string[])=>reviewCommand(f.root,args);
+  const review=(...args:string[])=>f.invoke("writer",...args);
+  const owner=(action:string)=>f.invoke("owner",action,"second",...f.signed?[]:["--as","dennis"]);
+  const decide=(actor:string,phase:string,note:string)=>f.invoke(actor,...f.signed?
+    ["sign","second-001",phase,note]:["record","second-001",phase,"--as",actor,note]);
   const status=(s:string)=>updateWardStatus(f.root,"second-001",s);
-  await review("approve","second","--as","dennis");
+  await owner("approve");
   await status("red"); f.put("spec","updated requirement"); f.commit();
   await review("run","second-001","red");
-  await review("record","second-001","red","--as","peer","new test");
+  await decide("peer","red","new test");
   await status("approved");await status("gold");f.put("app","updated");f.commit();
   await review("run","second-001","gold");
-  await review("record","second-001","gold","--as","qa","verified revision");
+  await decide("qa","gold","verified revision");
   await completeWard(f.root,"second-001");const revised=f.commit();
   assert.throws(()=>verifyDelivery(f.root,"demo",revised,config,route));
-  await assert.rejects(review("accept","second","--as","dennis"));
+  await assert.rejects(owner("accept"));
   await review("run","second","integration");
   assert.throws(()=>verifyDelivery(f.root,"second",revised,config,route));
-  await review("accept","second","--as","dennis");
+  await owner("accept");
   return {head:f.commit(),revised};
 }
 
