@@ -1,7 +1,7 @@
 # Progress — wdd
 
 ## Summary
-29 of 36 Wards complete · 294 estimated tests · 0 blocked
+30 of 37 Wards complete · 302 estimated tests · 0 blocked
 
 ## Ward Status
 | Ward | Name | Tests | Status | Date |
@@ -13,6 +13,7 @@
 | delivery-003 | Destination verification and guarded merge | 10 | ✅ Complete | 2026-12-28 |
 | delivery-004 | Durable recovery and failed post-checks | 10 | ✅ Complete | 2026-12-28 |
 | delivery-005 | CLI, documentation and end-to-end compatibility | 10 | ✅ Complete | 2026-12-28 |
+| reintegration-001 | Append correction reports without replacing committed evidence | 8 | ✅ Complete | 2026-12-28 |
 | 001 | Project Scaffold + Init | 10 | ✅ Complete | 2026-03-14 |
 | 002 | Ward Creation | 8 | ✅ Complete | 2026-03-14 |
 | 003 | Ward Status Transitions | 10 | ✅ Complete | 2026-03-14 |
@@ -44,4 +45,4 @@
 | 026 | WDD Copilot Adapter | 7 | ✅ Complete | 2026-06-03 |
 
 ## Test Summary
-- Estimated total: 294
+- Estimated total: 302
