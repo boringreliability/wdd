@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "opus",
+  "note": "Red er meningsfuld for den tildelte adfærd. Begge hovedtests (signed=false og signed=true) fejler med exit 1, 0 bestået, 2 fejlet og 0 sprunget over, og detail bærer markøren RED_REINTEGRATION. Testen opretter en rigtig correction i et midlertidigt Git-repository, committer og verificerer den første integrationsrapport alene, committer en ren PROGRESS-opdatering og kører integration igen via CLI'en. Før assert.fail med markøren kræves status 1 og stderr med 'cannot overwrite committed evidence', så setup-, build- eller urelaterede fejl i testens forløb ikke giver markøren. De efterfølgende assertions er ikke tomme: de kræver fortløbende rapport 1 og 2, binding til aktuel commit, tree, mandate, grant og checkresultat, report-only child commit, ingen owner receipt, bevaret ancestry og uændrede ældre rapporter. De negative tests og smoke-testene dækker retry efter fejlet uncommitted check, slettet, ændret og gendannet historik, nummerhul, uvedkommende receipts, stale Gold, scope, uautoriseret route, blokeret correction med owner-styret recovery, release med separat owner acceptance og manual default. Diffen rører kun de tre planlagte testfiler og ingen implementation. Forbehold til Gold: checkoutputtet gengiver testnavne og markør, ikke den rå stderr, og checkerens kildekode er ikke med i pakken. Negative, smoke og regression er ikke kørt i denne fase og skal dokumenteres med reelle resultater. Testen for dirty og staged rapportændringer kontrollerer kun exit-status og filtilstand, ikke fejlårsagen, så Gold bør bekræfte, at afvisningen skyldes immutability.",
+  "commit": "86da39c81c56736f843ace549ff5c77c077cea27",
+  "evidence": "2d17b7e626ec4fed3844ec963e869e5ad42a6cc9a444cf5aee9a8e67fd4c4e08",
+  "subject": "reintegration-001.red.json",
+  "time": "2026-12-28T19:08:56.171Z"
+}

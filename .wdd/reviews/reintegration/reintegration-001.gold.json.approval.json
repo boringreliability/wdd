@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "carbon",
+  "note": "Gold-verifikation godkendt for reintegration-001. Implementeringen i src/commands/review.ts (correctionHistory, correctionSlot, reviewedIntegration og reviewCommand) samt dokumentationen i DELEGATED-REVIEW.md holder sig strengt inden for det godkendte scope og opfylder alle specifikationskrav: første rapport bevares på <epic>.integration.json, efterfølgende korrektioner tilføjes fortløbende (.1.integration.json, .2.integration.json inklusive tredje runde) som rene rapport-commits direkte under den kontrollerede revision uden ejer-kvittering, og hele historikken verificeres byte-for-byte både ved tilføjelse og levering. Fejlede ikke-committede tjek kan genprøves sikkert i samme slot ved samme revision, mens succesfulde eller historiske beviser ikke kan overskrives eller manipuleres. Evidensen er reel og dækkende med 2 positive tests, 11 negative tests (manglende/ændret/genskabt historik, huller i nummerering, fejlede rapporter, snavsede/staged ændringer, afvisning af ejer-accept og blandede kvitteringstyper, uautoriserede ruter, stale Gold og scope-brud), 5 smoke-tests (blokeret korrektion med afvisning af uautoriseret recovery og eksplicit ejer-styret to-forældre-recovery via bygget CLI i både signed og recorded mode, bevaret krav om separat ejer-accept ved release samt manual som standard) og 350 beståede regressionstests.",
+  "commit": "a01e04da322c92c26c5b36acd4f80a74d7c9268f",
+  "evidence": "23c4d7c556e0b1c4e46b04410cc1949b83cac538da4f257ef83959005848c64d",
+  "subject": "reintegration-001.gold.json",
+  "time": "2026-12-28T19:23:45.559Z"
+}

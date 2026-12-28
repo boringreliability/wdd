@@ -1,0 +1,23 @@
+{
+  "id": "reintegration",
+  "phase": "integration",
+  "round": 0,
+  "commit": "53a163a1f7fdbaa2ed0995c6a641c5506cd1e13d",
+  "mandate": "da87aae9c18ca01ff21d8590865491b502d7763d309c3f7423b65311d5c90e4e",
+  "time": "2026-12-28T19:23:52.735Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "integration",
+      "argv": [
+        "node",
+        ".wdd/reintegration-check.mjs",
+        "integration"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":350,\"failed\":0,\"skipped\":0,\"detail\":\"integration 350 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ]
+}

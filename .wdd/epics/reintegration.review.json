@@ -1,0 +1,70 @@
+{
+  "approval": {
+    "mode": "recorded",
+    "owner": "dennis",
+    "reviewers": {
+      "opus": [
+        "node",
+        ".wdd/reintegration-review.mjs",
+        "opus"
+      ],
+      "carbon": [
+        "node",
+        ".wdd/reintegration-review.mjs",
+        "carbon"
+      ]
+    }
+  },
+  "integration": [
+    "node",
+    ".wdd/reintegration-check.mjs",
+    "integration"
+  ],
+  "wards": {
+    "reintegration-001": {
+      "author": "codex",
+      "red": "opus",
+      "gold": "carbon",
+      "files": [
+        "src/commands/review.ts",
+        "src/commands/delivery-acceptance.ts",
+        "DELEGATED-REVIEW.md"
+      ],
+      "tests": [
+        "src/reintegration-test.test.ts",
+        "src/reintegration-negative.test.ts",
+        "src/reintegration-smoke.test.ts"
+      ],
+      "failure": "RED_REINTEGRATION",
+      "checks": {
+        "test": [
+          "node",
+          ".wdd/reintegration-check.mjs",
+          "test",
+          "reintegration-001"
+        ],
+        "negative": [
+          "node",
+          ".wdd/reintegration-check.mjs",
+          "negative",
+          "reintegration-001"
+        ],
+        "smoke": [
+          "node",
+          ".wdd/reintegration-check.mjs",
+          "smoke",
+          "reintegration-001"
+        ],
+        "regression": [
+          "node",
+          ".wdd/reintegration-check.mjs",
+          "regression",
+          "reintegration-001"
+        ]
+      },
+      "retry": {
+        "coverageTarget": "base"
+      }
+    }
+  }
+}

@@ -346,6 +346,18 @@ and commit just the new integration report after successful integration.
 This authorizes only the specified route into the epic. The correction
 does not authorize main.
 
+For a fresh correction check, commit permitted updates first and run
+`wdd review run <epic> integration` again. The first report is
+`<epic>.integration.json`, followed by `<epic>.1.integration.json`,
+`<epic>.2.integration.json` and so on. Commit each successful report
+alone as the direct child of the checked revision. Corrections use no
+`epic accept` or owner receipt. WDD checks the previous reports and
+their commits before appending and again during delivery verification.
+Missing, modified or out-of-order evidence blocks delivery. Preserve
+the history for investigation. A failed, unstaged report can be retried
+at the same revision in the same slot. Never commit a failed report.
+A blocked delivery still requires explicit owner recovery.
+
 Prefer one combined PR per epic. The two ordinary owner decisions are
 approval of the mandate and acceptance of the integrated release. Agents
 repair failures, regressions and reviewer findings autonomously under
