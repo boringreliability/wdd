@@ -29,7 +29,19 @@ export function deliveryCLI(root:string,args:string[]){
   let state:State|undefined;
   let reason="invalid project policy or command";
   function reply(ok:boolean,fields:Record<string,unknown>={}){
-    console.log(JSON.stringify({ok,policy,...summary(state),...guidance(state),...fields}));
+    // Keep active obligations visible, never decorate a failed request
+    // or a new candidate with the previous delivery's success.
+    const active=state && state.phase!=="idle" && state.phase!=="verified";
+    const view=(!ok && !active) || action==="plan" && !active ? undefined : state;
+    const output:Record<string,unknown>={ok,policy,...summary(view),...guidance(view),...fields};
+    if(!ok){
+      if(!output.reason)output.reason=active?"outstanding delivery requires attention":reason;
+      if(output.phase==="unavailable"){
+        output.phase="denied";output.actor="operator";
+        output.next="inspect delivery status, policy and current refs";
+      }
+    }
+    console.log(JSON.stringify(output));
     if(!ok)process.exitCode=1;
   }
   try{
@@ -45,7 +57,7 @@ export function deliveryCLI(root:string,args:string[]){
       initialize(root);state=status(root);return reply(true);
     }
     const query=action==="status" && args.length===1;
-    const recovery=action==="recover" && (args.length===5 || args.length===7 && flag==="--as") &&
+    const recovery=action==="recover" && (args.length===5 || args.length===7 && flag==="--as" && /^[a-z0-9][a-z0-9_.-]*$/.test(actor)) &&
       /^[a-f0-9-]{36}$/.test(attempt) && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(revision);
     if(!query && (!(recovery || args.length===3 && ["plan","run","resume","recheck"].includes(action)) ||
         !/^[a-z0-9][a-z0-9-]*$/.test(epic) || !/^[1-9][0-9]*$/.test(number) ||
@@ -69,6 +81,7 @@ export function deliveryCLI(root:string,args:string[]){
       reason="cannot verify accepted source, destination, provider checks or merge tree";
       const {source,target,tree,accepted,check}=prepare(input);
       return reply(!remote,{phase:remote?"blocked":"planned",source,target,tree,mode:accepted.mode,check,
+        epic,pr:input.pr,repository:accepted.grant.repository,action:accepted.grant.action,mandate:accepted.mandate,
         report:accepted.report,reason:remote?"GitHub cannot atomically guard both refs":undefined,
         actor:remote?"owner":"operator",next:remote?"use supervised provider review":"delivery run "+epic+" "+number});
     }
@@ -76,6 +89,7 @@ export function deliveryCLI(root:string,args:string[]){
     if(recovery)state=recover(input,{attempt,revision,actor});
     else if(action==="run" || action==="resume" || action==="recheck")state=deliver(input,action);
     else throw Error();
+    if(state.phase==="verified" && state.suspended)state=status(root);
     return reply(state.phase==="verified");
   }catch{
     if(policy==="after_acceptance"){
