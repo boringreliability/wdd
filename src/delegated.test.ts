@@ -592,3 +592,44 @@ test("edited comparison evidence cannot authorize a coverage round", async t => 
   f.put(file,report);
   await assert.rejects(f.sign("peer","red"),/unexpected result/);
 });
+
+test("coverage restores deleted implementation and test files in the disposable index", async t => {
+  const { compareTests } = await import("./commands/review-retry.js");
+  const f = await setup(t, true);
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {cwd: f.root, encoding: "utf8"}).trim();
+  f.put("removed.txt", "original");
+  f.put("runner.cjs", `
+    const fs = require("node:fs");
+    const {execFileSync} = require("node:child_process");
+    const items = ["removed.txt", "old-test", "new-test"];
+    const read = name => fs.existsSync(name) ? fs.readFileSync(name,"utf8") : null;
+    const tracked = execFileSync("git", ["ls-files", "--", ...items], {encoding:"utf8"});
+    console.log(JSON.stringify({contents:items.map(read), tracked:tracked.trim().split("\\n")}));
+  `);
+  f.commit();
+  const target = git("rev-parse","HEAD");
+  git("rm","-q","removed.txt");
+  f.put("old-test","old");
+  f.commit();
+  const rejected = git("rev-parse","HEAD");
+  git("rm","-q","old-test");
+  f.put("new-test","new");
+  f.commit();
+  const revision = git("rev-parse","HEAD");
+  const worktrees = git("worktree","list","--porcelain");
+  const {before,after} = compareTests(f.root,revision,{target,rejected},{
+    files:["removed.txt"], tests:["old-test","new-test"], checks:{test:[process.execPath,"runner.cjs"]},
+  });
+  assert.equal(before.exit,0);
+  assert.equal(after.exit,0);
+  assert.deepEqual(JSON.parse(before.stdout),{
+    contents:["original","old",null], tracked:["old-test","removed.txt"],
+  });
+  assert.deepEqual(JSON.parse(after.stdout),{
+    contents:["original",null,"new"], tracked:["new-test","removed.txt"],
+  });
+  assert.equal(git("status","--porcelain"),"");
+  assert.equal(git("worktree","list","--porcelain"),worktrees);
+  assert.equal(git("rev-parse","HEAD"),revision);
+});

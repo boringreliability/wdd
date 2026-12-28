@@ -73,7 +73,8 @@ export function compareTests(root: string, revision: string, coverage: NonNullab
     try {
       git(root, "worktree", "add", "--quiet", "--detach", work, revision);
       const restore = (from: string, files: string[]) => {
-        git(work, "restore", "--source", from, "--worktree", "--", ...paths(files));
+        // Restored paths deleted at HEAD must be tracked for git diff to see them.
+        git(work, "restore", "--source", from, "--staged", "--worktree", "--", ...paths(files));
         if (git(work, "diff", "--name-only", "--no-renames", from, "--", ...paths(files)))
           throw new Error("Could not reproduce coverage inputs");
       };
