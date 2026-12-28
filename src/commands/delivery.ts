@@ -25,7 +25,7 @@ function reconcile(root:string,tip:string,event:Attempt){
     return;
   }
   const rows=git(root,"log","--first-parent","--format=%H %P",target+".."+tip).split("\n");
-  const matches=rows.filter(row=>row.split(" ").slice(1).includes(source));
+  const matches=rows.filter(row=>row.split(" ").slice(2).includes(source));
   if(!matches.length){
     ensure(git(root,"merge-base",source,tip)!==source,"unknown integration, pending delivery blocked");
     return;
@@ -87,7 +87,7 @@ export function deliver(input:Input,action:"run"|"resume"|"recheck",
         ensure(reconcile(root,target,merged)===actual,"merge history changed");
         assertMerge(root,actual,event.target,event.source,event.tree);
         reason="accepted evidence verification failed";
-        ensure(isDeepStrictEqual(isolated(root,event.source,event.epic,event.target,event.accepted.grant),
+        ensure(isDeepStrictEqual(isolated(root,event.source,event.epic,event.authority??event.target,event.accepted.grant),
           event.accepted),"changed accepted evidence");
         reason="post-merge integration failed";
         post=integrationCheck(root,actual,epic);
@@ -182,28 +182,34 @@ function ownerDecision(root:string,blocked:Attempt,request:Directive,source:stri
 }
 
 // A human has already integrated a corrective delivery. This operation never
-// moves a branch. It records an explicit, revision-specific owner decision
+// moves a branch. For example, an indirect merge T + (S + extra) and
+// two consecutive merges of S both leave the intended result ambiguous.
+// In either case keep the entire external history as the first parent
+// of the repair. Its second parent is a newly accepted descendant of S.
+// Recheck may only identify S as an integrated parent, never as first parent.
+// Recovery records an explicit, revision-specific owner decision
 // only after checking a new accepted source and the actual repaired commit.
 export function recover(input:Input,request:Directive):Attempt{
   const {root,epic,pr,grant}=input;
   ensure(input.provider==="local","local recovery only");
   ensure(!git(root,"remote"),"shared authority required for remote");
   return serialized(root,(state,save,history)=>{
-    ensure(state.phase==="blocked" && state.pr===pr && isDeepStrictEqual(state.accepted.grant,grant)
+    ensure(state.phase==="blocked" && same(input,state)
       && request.attempt===state.id,"wrong blocked attempt");
     ensure(!missing(root,history),"restore verified history first");
     const {source,target:actual}=refs(input);
     ensure(actual===request.revision,"wrong recovery revision");
     ensure(source!==state.source && actual!==state.actual,"fresh corrected result required");
-    // A missing result must first be reconciled, never guessed by recovery.
-    ensure(state.actual,"recheck pending attempt before owner recovery");
-    const prior=state.actual;
-    ensure(firstParent(root,prior,actual) &&
-      git(root,"merge-base",state.source,source)===state.source,"corrected history required");
-    // The failed decision is not authority for the repair. A new mandate
-    // under the active external trust can replace a revoked signing roster.
+    // Bind repairs of ambiguous external integrations to the owner's
+    // exact revision. Preserve the earlier target and any known submission.
+    const logged=git(root,"reflog","show","--format=%H","refs/heads/"+grant.target).split("\n");
+    const prior=state.actual??(logged.includes(state.merge)?state.merge:state.target);
+    ensure(git(root,"merge-base",state.source,source)===state.source,"corrected history required");
     const directive=ownerDecision(root,state,request,source);
-    const accepted=isolated(root,source,epic,state.target,grant);
+    // Keep the original trusted policy snapshot distinct from the actual
+    // first parent, which may have lost its configuration during the incident.
+    const authority=state.authority??state.target;
+    const accepted=isolated(root,source,epic,authority,grant);
     const planPath=":.wdd/epics/"+epic+".review.json";
     if(accepted.mode==="recorded")
       ensure(JSON.parse(git(root,"show",source+planPath)).approval.owner===request.actor,"changed owner");
@@ -212,7 +218,8 @@ export function recover(input:Input,request:Directive):Attempt{
     const target=git(root,"rev-parse",actual+"^1");
     const tree=git(root,"rev-parse",source+"^{tree}");
     assertMerge(root,actual,target,source,tree);
-    ensure(firstParent(root,prior,target) && firstParent(root,state.target,target),"lost recovery ancestry");
+    for(const old of [prior,state.target])
+      ensure(git(root,"merge-base",old,target)===old,"lost recovery ancestry");
     const protectedPaths=["*.integration.json","*.approval.json","*.receipt.json","*.sig"]
       .map(p=>":(glob).wdd/reviews/**/"+p);
     for(const baseline of [state.target,prior,target,state.source])
@@ -221,7 +228,7 @@ export function recover(input:Input,request:Directive):Attempt{
     const post=integrationCheck(root,actual,epic);
     const live=refs(input);
     ensure(live.target===actual && live.source===source && !missing(root,history),"recovery revision changed");
-    const fixed:Attempt={id:randomUUID(),phase:"verified",suspended:state.suspended,recovered:state.id,repository:grant.repository,
+    const fixed:Attempt={authority,id:randomUUID(),phase:"verified",suspended:state.suspended,recovered:state.id,repository:grant.repository,
       pr,epic,source,target,tree,accepted,check:post,post,actual,merge:actual,verdict:"pass",directive};
     save(fixed);return fixed;
   });

@@ -7,7 +7,7 @@ import {git,type Prepared} from "./delivery-integration.js";
 
 export type Attempt=Omit<Prepared,"input"> & {
   phase:"intent"|"merged"|"verified"|"blocked"; repository:string; epic:string;
-  suspended?:Attempt; recovered?:string;directive?:{actor?:string;signature?:string;subject:string};
+  authority?:string; suspended?:Attempt; recovered?:string;directive?:{actor?:string;signature?:string;subject:string};
   id:string;pr:number;actual?:string;post?:Prepared["check"];reason?:string;recovery?:string;
 };
 type State=Attempt|{phase:"idle"};

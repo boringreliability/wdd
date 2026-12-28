@@ -1,0 +1,64 @@
+{
+  "id": "delivery-004",
+  "phase": "red",
+  "round": 3,
+  "commit": "721beadc975333f315d9fabc26a4f5bae431a419",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T16:53:15.000Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-004"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":6,\"failed\":1,\"skipped\":0,\"detail\":\"RED_DELIVERY_RECOVERY first parent after external fast-forward is not a merged source\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nfirst parent after external fast-forward is not a merged source RED_DELIVERY_RECOVERY misidentified repair as original merge\n+ actual - expected\n\n+ '60f1c084dbce1ba8ab5567cd1d65679bd761a0ad'\n- undefined\n\n"
+    }
+  ],
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "gold",
+        "commit": "d1f496583089703cc25d40a66b9f0d29ef8410c9",
+        "reviewer": "carbon",
+        "reason": "Afvist i Gold på grund af implementeringsfejl i recovery- og blokeringslogikken samt manglende testdækning af krævede fejlscenarier: (1) Manglende ejer-styret recovery ('explicit owner-directed recovery with verified corrected state'): I src/commands/delivery.ts (linje 73-76) kan phase='blocked' kun ophæves via action='recheck' med same(input,state), som genkører post(state,state.actual) mod det uforanderlige commit state.actual. Ved reelle, ikke-transiente post-merge-fejl eller et eksternt merge med afvigende træ/forældre må historikken ikke omskrives, og 'recheck' mod samme state.actual vil fejle permanent uden nogen mekanisme til eksplicit ejer-styret recovery med verificeret korrigeret tilstand. (2) Permanent deadlock når source ændres efter pre-submit-crash: I src/commands/delivery.ts (linje 78-84 og 101) kaster resume 'pending source changed, renew acceptance', hvis source-ref flytter sig mens et bevist umerget forsøg står i phase='intent', men en fornyet accept ændrer grant/accepted og afvises af same(input,state) (linje 12-15, 79) samt linje 101, mens både 'run' og 'recheck' også afvises, hvilket låser journalen permanent. (3) Manglende persistering af projekt-dækkende blokering samt hul for tabt historik på tværs af targets: Når reconcile() fejler ved omskrevet target-historik, ukendt integration eller tvetydig historik, eller når et tidligere verificeret merge mangler i target-historikken (src/commands/delivery.ts linje 19-31, 88-99), kastes fejl uden at persistere phase='blocked' med berørt commit, diagnostik og recovery-sti i journalen. Ydermere returnerer load() i src/commands/delivery-state.ts (linje 27-41) kun det allerseneste state-event, og linje 95-99 validerer kun state.actual hvis state.accepted.grant.target===grant.target; omskrives main efter et verificeret merge, blokeres en correction mod en epic-branch ikke, og når den gennemføres, overskrives seneste state så det tabte merge på main glemmes ved efterfølgende leveringer til main. (4) Utilstrækkelig testdækning: Ingen test i src/delivery-recovery-*.test.ts udfører efterfølgende leveringsforsøg efter en verificeret levering eller efter verificeret recovery ('subsequent delivery attempts' og 'safe resumption after a verified recovery'), hvorfor linje 95-99 aldrig eksekveres. Der mangler desuden tests for ejer-styret recovery, persisteret 'blocked'-tilstand ved omskrevet historik og eksternt merge med forkert træ/forældre/evidens, genoptagelse fra persisteret phase='merged' samt crash under 'recheck', og verifikation af at hemmeligheder ikke lækkes i journal eller logs.",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "ac1b7b2bb6c1f9e6e7134c463ae5c6e0bc914cc1589102cd13d8661e6d41fe93"
+      },
+      {
+        "round": 1,
+        "phase": "gold",
+        "commit": "77fee1e3005582766f2eec93864690a0bdf36eef",
+        "reviewer": "carbon",
+        "reason": "Afvist i Gold på grund af nye og resterende implementeringsfejl i blokerings- og recovery-logikken samt vakuøs/utilstrækkelig testdækning: (1) Permanent deadlock når block() udløses fra phase='intent' samt forkert blok-registrering på tværs af targets (src/commands/delivery.ts linje 61-69, 95-98, 104, 106, 128, 134-135, 180): Når block(state) kaldes mens state.phase==='intent' (ved omskrevet/tvetydig target-historik, fejlet refs(input) eller tabt verificeret historik på et andet target via linje 68), persisteres phase='blocked' med actual=undefined og recovery='restore history and recheck, or request verified owner recovery'. Da linje 96 kræver ensure(action==='recheck' && same(input,state) && state.actual, ...), fejler 'recheck' (samt 'resume' og 'run') permanent selv efter at target-historikken er genskabt — både ved pre-submit-crash og hvis coordinateMerge allerede havde opdateret target-ref før crash i 'submitted'-vinduet (hvor recover() linje 180 desuden falder tilbage til prior=state.target og ikke beskytter et allerede landet state.merge). Forsvinder et tidligere verificeret merge 'lost' på fx main mens et urelateret forsøg på et andet target står i 'intent' eller 'merged', gemmer linje 68 desuden det urelaterede state frem for det berørte commit lost.actual (og ved 'merged' kan blokeringen ophæves via recheck af det andet target uden at genverificere 'lost' gennem post()). (2) Defekter i ejer-styret recover() og autoritetstjek (src/commands/delivery.ts linje 82-83, 183, 186, 192, 196-199): (a) Linje 183 kalder ubetinget checkAcceptance(root,state) på det gamle blokerede forsøg; hvis post() blokerede på checkAcceptance (reason='accepted evidence verification failed', fx efter nøglerotation/-tilbagekaldelse i WDD_REVIEW_TRUST på et allerede merget commit), fejler både recheck og recover() permanent uden mulighed for lovlig recovery uden historieomskrivning. (b) Linje 192 og 198 sammenligner kun protectedPaths (--diff-filter=DMT) mellem target (actual^1, dvs. det uverificerede eksterne commit 'bad') og actual, men ikke mod state.target (og evt. state.actual); har 'bad' slettet eller ændret historiske .wdd/reviews/**-filer fra state.target, godkender recover() permanent tab af historisk evidens. (c) Linje 186 kalder verifyDelivery(root,...) direkte mod root frem for et isoleret detached checkout af source som i checkAcceptance (linje 34-41), og hverken recover(), recheck eller post-merge resume tjekker !git(root,'remote'), hvis en distribueret remote er tilføjet efter initialize(). (3) First-parent-omgåelse i missing() og manglende ancestry-krav ved ændret source under resume (src/commands/delivery.ts linje 46-53, 131): missing(root,history) tjekker kun git merge-base frem for --first-parent-historik som reconcile(), så en omskrevet target-branch der indfletter et tidligere verificeret merge som second-parent (fx med -s ours) ikke blokeres ved efterfølgende deliver(...,'run'). På linje 131 kræves kun plan.accepted.report!==state.accepted.report uden at verificere at plan.source nedstammer fra state.source, hvilket tillader tilbagerulning til en ældre accepteret revision. (4) Vakuøs hemmelighedstest og manglende dækning af recovery-stier (src/delivery-recovery-negative.test.ts linje 72-104, 115, 137-138): Hemmelighedstesten sætter kun en ubrugt miljøvariabel WDD_TEST_SECRET, som koden aldrig tilgår, mens signed-mode recover() med reel privat nøgle i WDD_REVIEW_KEY / WDD_REVIEW_TRUST (linje 153-165) har 0% testdækning. Der mangler desuden tests for faktisk recheck/recovery efter intent->blocked ved ukendt historik (linje 72-79 stopper før genskabelse), recover() efter fejlet checkAcceptance (linje 80-85 rammer kun assertMerge trods testnavnet), samt efterfølgende deliver(...,'run') efter ejer-styret recover().",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "9ba3da7b7ec5cb5ecfb48ce2f9f5fbefdf962fa827693053eb2a514743c1d469"
+      },
+      {
+        "round": 2,
+        "phase": "gold",
+        "commit": "534d44d9a67db968f7016a54b5fa788317cb3293",
+        "reviewer": "carbon",
+        "reason": "Afvist i Gold på grund af nye og resterende implementeringsfejl i blokerings-, reconcilerings- og ejer-recovery-logikken samt manglende testdækning af disse fejlveje: (1) Permanent deadlock ved ejer-styret recovery efter intent->blocked samt first-parent-forveksling i reconcile() (src/commands/delivery.ts linje 27-33, 143-153, 159-160, 183, 204, 237, 239): Når et afbrudt 'intent'-forsøg blokeres via block(state) fordi en anden aktør har integreret eller ændret target på en måde hvor historikken ikke må omskrives (fx fast-forward merge af source til target, integration af source via en mellemliggende branch der udløser 'unknown integration', dobbelt-merge der udløser 'ambiguous history', eller ikke-lineær target-ændring uden tabt verificeret historik), persisteres phase='blocked' med actual=undefined og recovery='restore history and recheck, or request verified owner recovery'. Men recover() linje 239 kræver nu ubetinget ensure(state.actual, 'recheck pending attempt before owner recovery') (hvilket gør blocked.actual??blocked.target i ownerDecision linje 204 til død kode), mens deliver(input,'recheck') linje 147 kalder reconcile(root,current.target,state) uden fejlhåndtering og fortsat kaster fejl på 'unknown integration', 'ambiguous history' eller 'unknown target history' selv efter at ejeren har landet et nyt accepteret reparations-merge på target (og linje 255 kræver desuden firstParent(root,state.target,target)). Ydermere matcher reconcile() linje 28 på row.split(' ').slice(1).includes(source), hvilket inkluderer commitens first-parent (%P[0]) frem for kun indflettede forældre (.slice(2)): hvis target blev fast-forwardet til S1 (så state blokeredes med actual=undefined), og ejeren lander et reparations-merge fixed med forældre [S1, S2] og kører 'recheck' som krævet af recover(), forveksler reconcile() fixed^1===S1 med det oprindelige merge, kalder post(state,fixed), fejler assertMerge og overskriver state.actual=fixed, hvorefter recover(...,{revision:fixed}) afvises af linje 237 (actual!==state.actual); tilsvarende vil ethvert urelateret commit C oven på et fast-forwardet S1 fejlagtigt blive udpeget som S1's merge-commit. (2) Manglende epic-validering og inkonsistent target/.wdd/config.json-opslag i recover() (src/commands/delivery.ts linje 12-15, 130, 232-233, 246, 252, 264-265): (a) Linje 232 kontrollerer kun state.pr===pr og isDeepStrictEqual(state.accepted.grant,grant), men udelader state.epic===epic (modsat same(input,state) på linje 12-15). Kaldes recover({...input,epic:'other'},request) med et andet accepteret epic på source, kører isolated() (linje 246), ejer-tjekket på source (linje 249) og integrationCheck() (linje 261) mod 'other' i stedet for det blokerede state.epic og gemmer phase='verified' for 'other', så blokeringen ophæves uden at state.epic nogensinde er repareret eller verificeret. (b) Linje 246 beregner accepted via isolated(root,source,epic,state.target,grant) (læser .wdd/config.json fra state.target), men linje 252 og 264-265 gemmer fixed med target=actual^1. Hvis actual^1 (fx et uverificeret eksternt merge 'bad' med forkert træ hvor .wdd/config.json mangler eller er ændret, eller en mellemliggende config-opdatering på target) afviger fra state.target:.wdd/config.json, gemmes fixed med et internt inkonsistent (target,accepted)-par, som permanent fejler post(fixed,fixed.actual) på linje 130 ved et senere recheck. (3) Utilstrækkelig testdækning (src/delivery-recovery-negative.test.ts): Der mangler tests for (a) ejer-styret recover() fra intent->blocked uden historieomskrivning når ekstern integration (fast-forward, mellemliggende branch eller tvetydigt dobbelt-merge) blokerer reconcile(), (b) afvisning i recover() når input.epic!==state.epic, samt (c) afvisning i recover() ved slettet/ændret historisk evidens i .wdd/reviews/** ('lost historical evidence') og efterfølgende recheck efter eksternt 'bad'-træ med manglende/ændret .wdd/config.json.",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "af65eb7f4ac22282f81e65960f758911643f5aa74c0255c6f1fe62ee1880c0fa"
+      }
+    ]
+  }
+}
