@@ -3,7 +3,7 @@ ward: 1
 name: "Append correction reports without replacing committed evidence"
 epic: "reintegration"
 review_mode: "delegated"
-status: "planned"
+status: "red"
 dependencies: []
 layer: "typescript"
 estimated_tests: 8
