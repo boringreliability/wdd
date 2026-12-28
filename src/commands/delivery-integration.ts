@@ -1,6 +1,6 @@
 import {execFileSync,spawnSync} from "node:child_process";
 import {mkdtempSync,existsSync,rmSync} from "node:fs";
-import {join} from "node:path";
+import {join,resolve} from "node:path";
 import {tmpdir} from "node:os";
 import {verifyDelivery} from "./delivery-acceptance.js";
 import {authorizeDelivery,type DeliveryGrant} from "./delivery-policy.js";
@@ -16,6 +16,9 @@ export function git(root:string,...args:string[]){
 const branch=(s:string)=>"refs/heads/"+s;
 export function refs(input:Input){
   const {root,pr,grant:g,provider}=input;
+  requireOK(git(root,"rev-parse","--is-shallow-repository")==="false" && !git(root,"replace","-l") &&
+    !process.env.GIT_GRAFT_FILE && !existsSync(resolve(root,git(root,"rev-parse","--git-path","info/grafts"))),
+    "original full history required without grafts or shallow clones");
   requireOK(["local","github"].includes(provider) && Number.isSafeInteger(pr) && pr>0,"invalid provider or PR");
   requireOK(/^[a-z0-9][a-z0-9-]*$/.test(input.epic),"invalid epic");
   const config={merge_policy:"after_acceptance"};
@@ -85,7 +88,16 @@ export function prepare(request:Input){
   requireOK(/^[a-f0-9]{40,64}$/.test(tree),"merge conflict");
   const plan=JSON.parse(git(root,"show",source+":.wdd/epics/"+epic+".review.json"));
   const paths=Object.values<any>(plan.wards).flatMap(w=>[...w.files,...w.tests]);
-  requireOK(!git(root,"diff","--name-only","--no-renames",source,tree,"--",".wdd",
+  // Preserve all source-side changes since the common ancestor, including deletions,
+  // plus this epic's unchanged inputs. Other epics may contribute their own files.
+  const base=git(root,"merge-base","--all",target,source);
+  requireOK(!base.includes("\n"),"ambiguous history");
+  const delivered=execFileSync("git",["diff","--name-only","--no-renames","-z",base,source,"--"],
+    {cwd:root,encoding:"utf8",stdio:"pipe"}).split("\0").filter(Boolean);
+  requireOK(delivered.every(f=>!f.includes("\ufffd")),"unsupported path encoding");
+  paths.push(...delivered,".wdd/config.json",".wdd/epics/"+epic+".md",".wdd/epics/"+epic+".review.json",
+    ".wdd/wards/"+epic,".wdd/reviews/"+epic);
+  requireOK(!git(root,"diff","--name-only","--no-renames",source,tree,"--",
     ...paths.map(f=>":(literal)"+f)),"accepted delivery changed, renew acceptance");
   const merge=git(root,"commit-tree",tree,"-p",target,"-p",source,"-m","Merge "+epic+" PR #"+input.pr);
   assertMerge(root,merge,target,source,tree);
