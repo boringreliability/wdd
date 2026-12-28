@@ -3,7 +3,7 @@ ward: 2
 name: "Accepted content and immutable evidence"
 epic: "delivery"
 review_mode: "delegated"
-status: "planned"
+status: "red"
 dependencies: ["delivery-001"]
 layer: "typescript"
 estimated_tests: 10
