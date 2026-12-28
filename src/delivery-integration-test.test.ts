@@ -1,14 +1,21 @@
 import {test,type TestContext} from "node:test";
 import assert from "node:assert/strict";
-import {existsSync} from "node:fs";
+import {existsSync,mkdirSync} from "node:fs";
 import {fixture,route,config} from "./delivery-acceptance-test.test.js";
 import {verifyDelivery} from "./commands/delivery-acceptance.js";
 
 export const load=()=>import("./commands/delivery-integration.js");
-export async function project(t:TestContext,correction=false){
+export async function project(t:TestContext,correction=false,shared=false){
   const grant=correction?{...route,action:"correction",source:"fix",target:"epic"}:route;
   const f=await fixture(t,false,grant);
   if(correction)f.git("switch","-qc","fix");
+  if(shared){
+    const plan=".wdd/epics/demo.review.json",policy=JSON.parse(f.read(plan));
+    policy.wards["demo-001"].files.push("shared","sibling");
+    f.put(plan,policy);f.put("shared","one\na\nb\nc\nd\ne\ntwo\n");f.put("sibling","old");
+    f.git("update-ref","refs/heads/"+grant.target,f.commit(),f.git("rev-parse",grant.target));
+    f.put("shared","source\na\nb\nc\nd\ne\ntwo\n");
+  }
   f.git("config","wdd.repository",route.repository);
   f.git("config","wdd.localPR","7");
   f.put("check.cjs",f.read("check.cjs").replace("const ok=",`
@@ -21,6 +28,7 @@ export async function project(t:TestContext,correction=false){
   const move=(branch:string,file?:string,value="x")=>{
     const old=f.git("rev-parse","refs/heads/"+branch);
     f.git("switch","-q","--detach",old);
+    if(file?.startsWith(".wdd/reviews/"))mkdirSync(f.root+"/.wdd/reviews/demo",{recursive:true});
     if(file){f.put(file,value);f.commit();}
     else f.git("commit","-qm","same tree","--allow-empty");
     const sha=f.git("rev-parse","HEAD");
@@ -73,5 +81,41 @@ if(process.argv[1]?.endsWith("delivery-integration-test.test.ts")){
     assert.deepEqual(fresh.accepted,original.accepted);
     assert.equal(f.git("show",fresh.merge+":.wdd/unrelated.md"),"other epic");
     assert.equal(f.runs(),"xx");
+  });
+}
+
+if(process.argv[1]?.endsWith("delivery-integration-test.test.ts")){
+  for(const correction of [true,false])test("clean destination edits must reintegrate: "+(correction?
+      "epic sibling ward and metadata":"main config and shared file"),async t=>{
+    const f=await project(t,correction,true),branch=f.grant.target;
+    const initial=await f.plan();
+    if(correction){
+      f.move(branch,"sibling","other ward");
+      f.move(branch,".wdd/wards/demo/ward-009.md","sibling metadata");
+      f.move(branch,".wdd/reviews/demo/sibling.json","{}");
+      f.move(branch,".wdd/epics/demo.md",f.read(".wdd/epics/demo.md")+"\nOther work");
+    }else{
+      f.move(branch,".wdd/config.json",JSON.stringify({...config,display:"updated"}));
+      f.move(branch,"shared","one\na\nb\nc\nd\ne\ntarget\n");
+    }
+    const target=f.git("rev-parse",branch),tree=f.git("merge-tree","--write-tree",target,f.head);
+    assert.notEqual(tree,initial.tree);
+    let next;
+    try{next=await f.plan();}catch(e){
+      if(!String(e).includes("accepted delivery changed"))throw e;
+      assert.fail("RED_DELIVERY_INTEGRATION clean merge of target changes requires retest, not reacceptance");
+    }
+    assert.equal(next.tree,tree);assert.equal(next.target,target);
+    assert.deepEqual(next.accepted,initial.accepted);assert.equal(f.runs(),"xx");
+    const result=(file:string)=>f.git("show",next.merge+":"+file);
+    if(correction){
+      assert.equal(result("sibling"),"other ward");assert.equal(result(".wdd/wards/demo/ward-009.md"),"sibling metadata");
+      assert.match(result(".wdd/epics/demo.md"),/Other work/);assert.equal(result(".wdd/reviews/demo/sibling.json"),"{}");
+    }else{
+      assert.equal(result("shared"),"source\na\nb\nc\nd\ne\ntarget");
+      assert.equal(JSON.parse(result(".wdd/config.json")).display,"updated");
+      f.move(branch,".wdd/config.json",JSON.stringify({merge_policy:"manual"}));
+      await assert.rejects(f.plan(),/policy/);
+    }
   });
 }
