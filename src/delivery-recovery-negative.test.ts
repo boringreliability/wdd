@@ -67,3 +67,65 @@ test("no unattended delivery with distributed authority or absent journal",async
   const clone=resolve(f.root,"../clone");f.git("clone","-q",f.root,clone);
   assert.throws(()=>a.status(clone),/journal/);
 });
+
+import {revise} from "./delivery-recovery-test.test.js";
+test("unknown history permanently records the affected attempt and remedy",async t=>{
+  const f=await setup(t),a=await api();
+  assert.throws(()=>f.run(s=>{if(s==="intent")throw Error("stop");}),/stop/);
+  const old=a.status(f.root);f.git("update-ref","refs/heads/main",f.target+"^",f.target);
+  assert.throws(()=>a.deliver(f.input,"resume"),/history|blocked/);
+  const blocked=a.status(f.root);assert.equal(blocked.phase,"blocked");assert.equal(blocked.id,old.id);
+  assert.match(blocked.reason,/history/);assert.ok(blocked.recovery);
+});
+test("wrong external tree and missing acceptance data require a verified owner-directed repair",async t=>{
+  const f=await setup(t),a=await api();
+  assert.throws(()=>f.run(s=>{if(s==="intent")throw Error("lost");}),/lost/);
+  const bad=f.git("commit-tree",f.target+"^{tree}","-p",f.target,"-p",f.head,"-m","wrong merge");
+  f.git("update-ref","refs/heads/main",bad,f.target);
+  assert.throws(()=>a.deliver(f.input,"resume"),/blocked/);
+  const blocked=a.status(f.root);assert.equal(blocked.actual,bad);assert.equal(blocked.phase,"blocked");
+  assert.throws(()=>a.deliver(f.input,"recheck"),/blocked/);
+  const directive={attempt:blocked.id,revision:bad,actor:"dennis"};
+  assert.throws(()=>a.recover(f.input,directive),/corrected|fresh/);
+  const source=await revise(f,"approved remediation");
+  // A new explicit owner decision covers this exact descendant tree. No ref change by WDD.
+  const fixed=f.git("commit-tree",source+"^{tree}","-p",bad,"-p",source,"-m","manual repair");
+  f.git("update-ref","refs/heads/main",fixed,bad);
+  const request={...directive,revision:fixed};
+  for(const delta of [{actor:"writer"},{attempt:"old"},{revision:bad}])
+    assert.throws(()=>a.recover(f.input,{...request,...delta}),/owner|attempt|revision/);
+  f.fail();assert.throws(()=>a.recover(f.input,request),/integration|verification/);f.restore();
+  assert.equal(a.status(f.root).phase,"blocked");
+  const done=a.recover(f.input,request);
+  assert.equal(done.phase,"verified");assert.equal(done.actual,fixed);assert.equal(done.source,source);
+  assert.equal(done.recovered,blocked.id);assert.equal(done.post.passed,1);assert.equal(f.tip(),fixed);
+  assert.throws(()=>a.recover(f.input,request),/blocked|attempt/);
+  f.git("merge-base","--is-ancestor",bad,fixed);
+});
+test("wrong external parents persist a block",async t=>{
+  const f=await setup(t),a=await api();
+  assert.throws(()=>f.run(s=>{if(s==="intent")throw Error("pause");}),/pause/);
+  const moved=f.move("main");
+  const other=f.git("commit-tree",a.status(f.root).tree,"-p",moved,"-p",f.head,"-m","different parent");
+  f.git("update-ref","refs/heads/main",other,moved);
+  assert.throws(()=>a.deliver(f.input,"resume"),/blocked/);
+  assert.equal(a.status(f.root).phase,"blocked");assert.equal(a.status(f.root).actual,other);
+});
+test("crashes during merged and recheck preserve barriers and allow subsequent deliveries",async t=>{
+  const f=await setup(t),a=await api();
+  process.env.WDD_TEST_SECRET="unrelated-environment-canary";
+  assert.throws(()=>f.run(s=>{if(s==="merged")throw Error("crash");}),/crash/);
+  const merged=f.tip();assert.equal(a.status(f.root).phase,"merged");
+  f.fail();assert.throws(()=>a.deliver(f.input,"resume"),/blocked/);
+  f.restore();
+  assert.throws(()=>a.deliver(f.input,"recheck",s=>{if(s==="recheck")throw Error("crash");}),/crash/);
+  assert.equal(a.status(f.root).phase,"blocked");
+  const verified=a.deliver(f.input,"recheck");assert.equal(verified.actual,merged);
+  const head=await revise(f,"next accepted revision");
+  const second=a.deliver(f.input,"run");assert.equal(second.target,merged);
+  assert.equal(second.phase,"verified");assert.equal(second.source,head);
+  const third=await revise(f,"third accepted revision");
+  const last=a.deliver(f.input,"run");assert.equal(last.target,second.actual);assert.equal(last.source,third);
+  assert.doesNotMatch(f.git("log","--format=%B",journal),/unrelated-environment-canary/);
+  assert.doesNotMatch(JSON.stringify(a.status(f.root)),/unrelated-environment-canary/);
+});

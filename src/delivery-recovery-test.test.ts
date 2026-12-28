@@ -45,7 +45,7 @@ if(process.argv[1]?.endsWith("delivery-recovery-test.test.ts")){
     assert.equal(intent.source,f.head);assert.equal(intent.target,f.target);
     assert.equal(intent.tree,f.git("rev-parse",merged+"^{tree}"));assert.equal(intent.pr,7);
     assert.equal(intent.repository,f.grant.repository);assert.ok(intent.id);assert.equal(intent.check.passed,1);
-    const result=a.deliver(f.input,"resume",()=>assert.fail("no resubmit"));
+    const result=a.deliver(f.input,"resume",s=>{if(s==="intent"||s==="submitted")assert.fail("no resubmit");});
     assert.equal(result.phase,"verified");assert.equal(result.actual,merged);assert.equal(result.id,intent.id);
     assert.equal(f.tip(),merged);assert.equal(f.runs(),"xx");assert.equal(result.post.passed,1);
     assert.equal(a.deliver(f.input,"resume").actual,merged);assert.equal(f.runs(),"xx");
@@ -55,5 +55,36 @@ if(process.argv[1]?.endsWith("delivery-recovery-test.test.ts")){
     assert.equal(f.tip(),result.merge);
     assert.equal(f.runs(),"xx","RED_DELIVERY_RECOVERY missing post-merge integration");
     assert.equal((await api()).status(f.root).phase,"verified");
+  });
+}
+
+import {reviewCommand} from "./commands/review.js";
+export async function revise(f:Awaited<ReturnType<typeof setup>>,note:string){
+  f.put(".wdd/PROGRESS.md",note);f.commit();
+  await reviewCommand(f.root,["run","demo","integration"]);await f.owner("accept");return f.commit();
+}
+if(process.argv[1]?.endsWith("delivery-recovery-test.test.ts")){
+  test("verified merge lost on main must persist a project block even for an unrelated correction",async t=>{
+    const f=await setup(t),a=await api();const done=f.run();
+    f.git("update-ref","refs/heads/main",f.target,done.actual);
+    const correction={...f.input,epic:"other",grant:{...f.grant,source:"fix",target:"epic",action:"correction"}};
+    assert.throws(()=>a.deliver(correction,"run"));
+    const state=a.status(f.root);
+    assert.equal(state.phase,"blocked","RED_DELIVERY_RECOVERY verified main loss not persisted across targets");
+    assert.equal(state.actual,done.actual);assert.match(state.reason,/history/);assert.ok(state.recovery);
+    assert.throws(()=>a.deliver(f.input,"run"),/blocked/);assert.equal(f.tip(),f.target);
+  });
+  test("interrupted unmerged intent must allow freshly accepted source through the gate",async t=>{
+    const f=await setup(t),a=await api();
+    assert.throws(()=>f.run(s=>{if(s==="intent")throw Error("interrupt");}),/interrupt/);
+    const old=a.status(f.root),fresh=await revise(f,"new delivery");
+    let result;
+    try{result=a.deliver(f.input,"resume");}catch(e){
+      if(!String(e).includes("pending source changed"))throw e;
+      assert.fail("RED_DELIVERY_RECOVERY fresh verified source is permanently blocked");
+    }
+    assert.equal(result.phase,"verified");assert.equal(result.source,fresh);assert.notEqual(result.id,old.id);
+    assert.equal(f.git("show","-s","--format=%P",result.actual),f.target+" "+fresh);
+    assert.equal(f.git("rev-list","--count",f.target+"..main","--first-parent"),"1");
   });
 }

@@ -10,7 +10,7 @@ test("reconcile another actor's exact merge under a later target tip",async t=>{
   assert.notEqual(other,intent.merge);
   f.git("update-ref","refs/heads/main",other,f.target);
   const later=f.move("main","target-only","later");
-  const result=a.deliver(f.input,"resume",()=>assert.fail("duplicate submit"));
+  const result=a.deliver(f.input,"resume",s=>{if(s==="intent"||s==="submitted")assert.fail("duplicate submit");});
   assert.equal(result.actual,other);assert.equal(result.phase,"verified");
   assert.equal(f.runs(),"xx");assert.equal(f.tip(),later);
 });
