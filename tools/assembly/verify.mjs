@@ -119,11 +119,13 @@ try {
   requireThat(!git('rev-parse','--show-prefix') && git('rev-parse','--is-shallow-repository') === 'false',
     'complete repository root required');
   const head = git('rev-parse','HEAD');
-  history(head);
+  // Check current evidence first so a generic history error cannot mask a broken receipt.
   const files = checkout(head);
   const result = {head,tree:treeOf(head),source,
     delivery:verifyEpic(files,'delivery',delivery,'ed89eee426f7adea95f53737431c283d949e6912',29),
     reintegration:verifyEpic(files,'reintegration',correction,'53a163a1f7fdbaa2ed0995c6a641c5506cd1e13d',4)};
+  // Even valid current receipts cannot excuse edits or a substituted lineage.
+  history(head);
   requireThat(git('rev-parse','HEAD') === head,'checkout moved during verification');
   console.log(JSON.stringify(result));
 } catch (error) {

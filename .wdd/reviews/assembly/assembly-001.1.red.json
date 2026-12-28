@@ -1,0 +1,40 @@
+{
+  "id": "assembly-001",
+  "phase": "red",
+  "round": 1,
+  "commit": "aa8314e9b15bd141aeb37b3bf194134ba6f8c665",
+  "mandate": "f92c16bb852a41329bfd473e40633d8ebfdcb753cce00f128892acb0fea519be",
+  "time": "2026-12-28T21:20:41.579Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/assembly-check.mjs",
+        "test",
+        "assembly-001"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":2,\"failed\":1,\"skipped\":0,\"detail\":\"RED_ASSEMBLY diagnose a forged owner before the generic history gate\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\ndiagnose a forged owner before the generic history gate RED_ASSEMBLY forged actor rejected only by generic history gate\n"
+    }
+  ],
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "gold",
+        "commit": "cf13ee32e79312ee807220495150670a06ed87d7",
+        "reviewer": "carbon",
+        "reason": "Afvist ved Gold på grund af skyggede verifikationsgrene og manglende bevis for de relevante fejlårsager i negativtestene: (1) I tools/assembly/verify.mjs kaldes history(head) før checkout(head) og verifyEpic(...). Fordi history(head) afviser enhver committet ændring uden for allowlisten med 'unauthorized historical change: <fil>', kortsluttes verifikationen før checkout(head) kan kontrollere filrettigheder ('wrong file mode'), og før verifyEpic kan validere kvitteringsantal, aktører, subjekter, revisioner og SHA-256-evidensbindinger. Derfor rammer 'reject missing rejection receipt', 'reject forged actor', 'reject changed digest' og 'reject invalidation mode' i tools/assembly/negative.test.mjs alle udelukkende 'unauthorized historical change' i history(head); verifyEpic kunne erstattes med en tom stub, der blot returnerer 29 og 4, og samtlige tests i test.test.mjs, negative.test.mjs og smoke.test.mjs ville stadig bestå. Afvikl checkout(head) og verifyEpic(...) før history(head) — stadig fail-closed med alle fastlåste Git-SHA'er og uden kalder-styrede overrides — så filmode- og kvitteringsfejl udløser deres reelle fejlårsag, mens history(head) fortsat fanger historiske redigeringer efterfulgt af genskabelse, ændringer uden for scope og forkert afstamning. (2) Specifikationen kræver eksplicit 'Isolate negative fixtures and prove the relevant failure cause', men tools/assembly/negative.test.mjs asserter næsten overalt kun filnavnet i stderr (eller samleudtrykket /ancestry|lineage|parent/). Opdater og udvid negativtestene, så hvert isoleret fixture beviser den specifikke fejlårsag: manglende kvittering ('wrong receipt count'), forfalsket aktør, ændret digest samt ændret evidensindhold mod uændret kvittering ('invalid receipt' / 'wrong rejection' / 'wrong invalidation'), forkert filmode ('wrong file mode'), adskilt 'dirty input', 'staged input' og 'untracked input', uautoriserede historiske ændringer inkl. redigering+genskabelse ('unauthorized historical change') samt hver variant af forkert afstamning/forældrerækkefølge ('unexpected parent in assembly lineage' vs. 'wrong assembly ancestry').",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "c1d2a0b2eb4e17512a0a55a65519f81ba63e2914e34f7606c7fdcb257af70297"
+      }
+    ]
+  }
+}
