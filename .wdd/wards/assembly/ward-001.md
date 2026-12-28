@@ -3,11 +3,12 @@ ward: 1
 name: "Verify the combined PR tree, parents and recorded evidence"
 epic: "assembly"
 review_mode: "delegated"
-status: "gold"
+status: "red"
 dependencies: []
 layer: "typescript"
 estimated_tests: 10
 completed: null
+review_round: 1
 ---
 
 # assembly-001 · Verify the accepted composition of PR #3

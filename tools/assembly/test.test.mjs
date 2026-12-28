@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, appendFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +32,7 @@ export function fixture(t) {
   const reject = pattern => {
     const r = verify(root);
     assert.equal(r.status,1,r.stdout + r.stderr);
-    assert.match(r.stderr,pattern);
+    assert.equal(r.stderr.trim(),'Assembly verification failed: '+pattern);
     assert.equal(r.stdout,'');
   };
   return {root,head,git,commit,path,reject};
@@ -50,7 +50,7 @@ function check(f) {
   const r = verify(f.root);
   if (r.status !== 0) {
     assert.equal(r.status,1,r.stderr);
-    assert.match(r.stderr,/src\/cli\.ts/);
+    assert.equal(r.stderr.trim(),'Assembly verification failed: unauthorized historical change: src/cli.ts');
   }
   return r.status;
 }
@@ -67,5 +67,27 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     assert.equal(f.git('diff','--name-status',f.head,'HEAD'),'M\tsrc/cli.ts');
     assert.equal(f.git('status','--porcelain'),'');
     assert.equal(check(f),1,'RED_ASSEMBLY unauthorized committed product edit accepted');
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  test('diagnose a forged owner before the generic history gate',t => {
+    const f = fixture(t);
+    const good = verify(f.root);
+    assert.equal(good.status,0,good.stderr);
+    assert.equal(JSON.parse(good.stdout).reintegration,4);
+    const file = '.wdd/reviews/reintegration/reintegration.integration.json.approval.json';
+    const receipt = JSON.parse(readFileSync(f.path(file)));
+    assert.equal(receipt.actor,'dennis');
+    writeFileSync(f.path(file),JSON.stringify({...receipt,actor:'codex'},null,2)+'\n');
+    f.commit();
+    assert.equal(f.git('diff','--name-status',f.head,'HEAD'),'M\t'+file);
+    const bad = verify(f.root);
+    assert.equal(bad.status,1);
+    assert.equal(bad.stdout,'');
+    const prefix = 'Assembly verification failed: ';
+    if (bad.stderr.trim() === prefix+'unauthorized historical change: '+file)
+      assert.fail('RED_ASSEMBLY forged actor rejected only by generic history gate');
+    assert.equal(bad.stderr.trim(),prefix+'invalid receipt: '+file);
   });
 }
