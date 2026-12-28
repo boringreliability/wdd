@@ -1,0 +1,24 @@
+{
+  "id": "assembly-001",
+  "phase": "red",
+  "round": 0,
+  "commit": "0faf58334b0a08efac265f4b1ebe47d010d3993b",
+  "mandate": "efba7a0da08a066aa3cbfac3ef31742c2bd2b5559c697b0dd1984ceb5eee28fe",
+  "time": "2026-12-28T20:15:00.294Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/assembly-check.mjs",
+        "test",
+        "assembly-001"
+      ],
+      "exit": 2,
+      "stdout": "{\"passed\":0,\"failed\":1,\"skipped\":0,\"detail\":\"Check infrastructure or evidence invalid\"}\n",
+      "stderr": "\nadded 9 packages in 901ms\nnpm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   esbuild@0.27.4 (postinstall: node install.js)\nnpm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nreject committed src/cli.ts drift even when both accepted review directories still match RED_ASSEMBLY unauthorized committed product edit accepted\n\n0 !== 1\n\nskipped is not defined\n"
+    }
+  ]
+}
