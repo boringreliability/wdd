@@ -12,6 +12,18 @@
 - [ ] **CLI-017**: Additional language parsers (Go, Rust, Java) for `wdd api`
 - [ ] **CLI-018**: `wdd api` multi-line signature support (currently single-line only)
 
+## Delegated review design
+
+- [ ] **REVIEW-001** Design evidence recollection for `insufficient_evidence`.
+  Allow the assigned reviewer to request missing or fresh evidence on
+  unchanged tests and implementation. Preserve the original decision and
+  reports, bind the replacement evidence to the same revision and mandate,
+  and require independent reapproval. Specify how to handle stale inputs,
+  failed checks, mixed decisions and both signed and recorded workflows.
+  Test that authors cannot use recollection to bypass a defect, missing
+  coverage, scope violation or specification conflict. Keep the current
+  gates until this design is approved.
+
 ## Tracked Elsewhere
 
 The WDD v2 orchestration ideas (parallel batches, DAG queries, locks, review
