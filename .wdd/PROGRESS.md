@@ -1,11 +1,12 @@
 # Progress — wdd
 
 ## Summary
-30 of 37 Wards complete · 302 estimated tests · 0 blocked
+31 of 38 Wards complete · 312 estimated tests · 0 blocked
 
 ## Ward Status
 | Ward | Name | Tests | Status | Date |
 |------|------|-------|--------|------|
+| assembly-001 | Verify the combined PR tree, parents and recorded evidence | 10 | ✅ Complete | 2026-12-28 |
 | context-001 | Derived working memory | 14 | ✅ Complete | 2026-08-18 |
 | context-002 | Dogfood working memory | 4 | 📋 Planned | - |
 | delivery-001 | Project policy and authority | 10 | ✅ Complete | 2026-12-28 |
@@ -45,4 +46,4 @@
 | 026 | WDD Copilot Adapter | 7 | ✅ Complete | 2026-06-03 |
 
 ## Test Summary
-- Estimated total: 302
+- Estimated total: 312
