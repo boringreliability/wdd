@@ -87,6 +87,8 @@ Commands:
   review run <ward> red|gold  Record mandatory checks for independent review
   review request <ward> red|gold  Ask the configured reviewer for a decision
   review record <ward> red|gold --as <agent> <note>  Record a keyless manual decision
+  review reject <ward> red|gold <categories> [--as <reviewer>] <reason>
+                      Assigned reviewer only. Use comma-separated categories.
   review sign <ward> red|gold <note>  Sign the recorded evidence
   review run <slug> integration  Collect evidence for human acceptance
   session             Assemble context [--epic <slug>] [--ward <id>] [--worktrees]

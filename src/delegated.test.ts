@@ -383,3 +383,212 @@ test("configured reviewers decide via stdin, without author-supplied approvals",
   f.commit();
   await assert.rejects(f.status("approved"), /missing red/);
 });
+
+const demoId = "demo-001";
+const reports = ".wdd/reviews/demo/demo-001";
+async function retryFixture(t: import("node:test").TestContext, recorded = true,
+                            adapter = false, mutation = false) {
+  const f = await setup(t, recorded);
+  f.put("app", "original");
+  f.put("runner.cjs", `
+    const fs = require("node:fs");
+    const app = fs.readFileSync("app", "utf8");
+    const spec = fs.readFileSync("spec", "utf8");
+    const count = spec === "expanded" ? 2 : 1;
+    const failed = app === "original" ? count : app === "mutant" && count === 2 ? 1 : 0;
+    console.log(JSON.stringify({passed:count-failed,failed,skipped:0,
+      detail:failed ? "missing behavior" : "passed"}));
+    process.exitCode = +!!failed;
+  `);
+  if (adapter) {
+    Object.assign(f.policy.approval!, {reviewers:{
+      qa:[process.execPath,"agent.cjs"],peer:[process.execPath,"agent.cjs"]}});
+    f.put("agent.cjs", `
+      const p=JSON.parse(require('fs').readFileSync(0,'utf8'));
+      if (p.round && (!p.comparison || !p.revisedTests.includes("expanded") ||
+          p.retry.history[0].reason !== "gap" || p.comparison.after.result.failed !== 2))
+        throw Error("missing retry context");
+      console.log(process.env.ANSWER || JSON.stringify({decision:"approve",reason:"checked"}));
+    `);
+  }
+  let target = "base";
+  if (mutation) {
+    f.put("app","mutant");
+    f.commit();
+    target = execFileSync("git",["rev-parse","HEAD"],{cwd:f.root,encoding:"utf8"}).trim();
+    f.put("app","original");
+  }
+  Object.assign(f.policy.wards[demoId], {retry:{coverageTarget:target}});
+  f.put(f.config, f.policy);
+  f.commit();
+  const request = (phase: string) => f.invoke("writer","request",demoId,phase);
+  if (adapter) {
+    await f.approve();
+    await f.status("red");
+    f.put("spec","assert");
+    f.commit();
+    await f.run("red");
+    await request("red");
+    await f.status("approved");
+    await f.status("gold");
+    f.put("app","ok");
+    f.commit();
+  } else await f.gold();
+  await f.run("gold");
+  const reject = (list: string, who = "qa") => f.invoke(who,"reject",demoId,"gold",
+    list,...(recorded ? ["--as",who] : []),"gap");
+  const reopen = async (test = "expanded") => {
+    await updateWardStatus(f.root,demoId,"red","insufficient_coverage");
+    f.put("spec",test);
+    f.commit();
+  };
+  return {...f,reject,reopen,request};
+}
+
+for (const recorded of [true,false]) {
+  test("coverage reruns both independent gates through acceptance: " +
+      (recorded ? "recorded baseline" : "signed mutation"), async t => {
+    const f = await retryFixture(t,recorded,false,!recorded);
+    await assert.rejects(f.reject("insufficient_coverage","writer"),/expected --as|wrong signing/);
+    await assert.rejects(f.reject("unknown"),/categories/);
+    await f.reject("insufficient_coverage");
+    await assert.rejects(f.sign("qa","gold"), /rejected/);
+    await f.reopen();
+    await f.run("red");
+    const red = JSON.parse(f.read(reports+".1.red.json"));
+    assert.equal(JSON.parse(red.comparison.before.stdout).failed, recorded ? 1 : 0);
+    assert.equal(JSON.parse(red.comparison.after.stdout).failed, recorded ? 2 : 1);
+    await assert.rejects(f.status("approved"),/missing approval|signature/);
+    await assert.rejects(f.sign("writer","red"),/expected --as|wrong signing/);
+    await f.sign("peer","red");
+    await f.status("approved");
+    await f.status("gold");
+    f.commit();
+    await f.run("gold");
+    await assert.rejects(f.status("complete"),/missing approval|signature/);
+    await f.sign("qa","gold");
+    await completeWard(f.root,demoId);
+    f.commit();
+    await f.invoke("writer","run","demo","integration");
+    await f.invoke("owner","accept","demo",...(recorded ? ["--as","dennis"] : []));
+    f.commit();
+    const verify = () => f.invoke("writer","verify","demo",...(recorded ? ["--recorded"] : []));
+    await verify();
+    const decision = reports+".gold.json.rejected.json";
+    f.put(decision,f.read(decision).replace("insufficient_coverage","implementation_defect"));
+    await assert.rejects(verify(),/signature|invalid approval/);
+  });
+}
+
+test("adapter owns classification and receives old and new results in both rounds", async t => {
+  const f = await retryFixture(t,true,true);
+  await assert.rejects(f.reject("insufficient_coverage"),/request/);
+  process.env.ANSWER = JSON.stringify({decision:"reject",categories:[],reason:"gap"});
+  await assert.rejects(f.request("gold"),/categories/);
+  process.env.ANSWER = JSON.stringify({decision:"reject",categories:["insufficient_coverage"],reason:"gap"});
+  await assert.rejects(f.request("gold"),/rejected gold/);
+  delete process.env.ANSWER;
+  await f.reopen();
+  await f.run("red");
+  await f.request("red");
+  await f.status("approved");
+  await f.status("gold");
+  f.commit();
+  await f.run("gold");
+  await f.request("gold");
+  await completeWard(f.root,demoId);
+});
+
+test("coverage requires additional failures and unchanged implementation", async t => {
+  const f = await retryFixture(t);
+  await f.reject("insufficient_coverage");
+  await f.reopen("cosmetic change");
+  await assert.rejects(f.run("red"),/additional failures/);
+  f.put("spec","expanded");
+  f.put("app","different");
+  f.commit();
+  await assert.rejects(f.run("red"),/changed rejected implementation/);
+  f.put("app","ok");
+  f.commit();
+  await assert.rejects(f.run("red"),/coverage retry changed/);
+});
+
+test("coverage freezes implementation after renewed Red", async t => {
+  const f = await retryFixture(t);
+  await f.reject("insufficient_coverage");
+  await f.reopen();
+  await f.run("red");
+  await f.sign("peer","red");
+  await f.status("approved");
+  await f.status("gold");
+  f.put("app","different");
+  f.commit();
+  await assert.rejects(f.run("gold"),/coverage retry changed/);
+});
+
+test("mixed defects cannot be downgraded by author feedback", async t => {
+  const f = await retryFixture(t);
+  await f.reject("insufficient_coverage,implementation_defect");
+  await f.reopen();
+  await assert.rejects(f.run("red"),/unexpected result/);
+});
+
+test("unclassified adapter decisions never opt into coverage", async t => {
+  const f = await retryFixture(t,true,true);
+  process.env.ANSWER = JSON.stringify({decision:"reject",reason:"insufficient_coverage"});
+  await assert.rejects(f.request("gold"),/rejected gold/);
+  delete process.env.ANSWER;
+  await f.reopen();
+  await assert.rejects(f.run("red"),/unexpected result/);
+});
+
+test("combined owner conflicts cannot be retried under the existing mandate", async t => {
+  const f = await retryFixture(t);
+  await f.reject("scope_violation,specification_conflict,insufficient_coverage");
+  await f.reopen();
+  await assert.rejects(f.run("red"),/owner mandate/);
+});
+
+test("every mixed category keeps the stricter route, including later Red objections", async () => {
+  const { resolveRetry, categories, rejectionCategories } = await import("./commands/review-retry.js");
+  const rejection = (list: string[]) => ({
+    round:0, phase:"gold" as const, reviewer:"qa", commit:"rejected", reason:"fixture",
+    categories:categories(list), digest:"evidence",
+  });
+  const policy = {coverageTarget:"base"};
+  const coverage = rejection(["insufficient_coverage"]);
+  assert.equal(resolveRetry([coverage],undefined,"base").coverage,undefined);
+  assert.equal(resolveRetry([{...coverage,phase:"red"}],policy,"base").coverage,undefined);
+  for (const kind of rejectionCategories.filter(k => k !== "insufficient_coverage")) {
+    for (const history of [
+      [rejection([kind,"insufficient_coverage"])],
+      [rejection(["insufficient_coverage",kind])],
+      [coverage,{...rejection([kind]),round:1,phase:"red" as const}],
+    ]) {
+      const result = () => resolveRetry(history,policy,"base");
+      if (kind === "scope_violation" || kind === "specification_conflict")
+        assert.throws(result,/owner mandate/);
+      else assert.equal(result().coverage,undefined);
+    }
+  }
+  for (const bad of [null, [], "insufficient_coverage", ["bad"], ["insufficient_coverage","insufficient_coverage"]])
+    assert.throws(() => categories(bad),/categories/);
+});
+
+test("author feedback cannot replace an assigned Gold rejection", async t => {
+  const f = await retryFixture(t);
+  await f.reopen();
+  await assert.rejects(f.run("red"),/reviewer rejection/);
+});
+
+test("edited comparison evidence cannot authorize a coverage round", async t => {
+  const f = await retryFixture(t);
+  await f.reject("insufficient_coverage");
+  await f.reopen();
+  await f.run("red");
+  const file = reports+".1.red.json";
+  const report = JSON.parse(f.read(file));
+  report.comparison.after.exit = 0;
+  f.put(file,report);
+  await assert.rejects(f.sign("peer","red"),/unexpected result/);
+});
