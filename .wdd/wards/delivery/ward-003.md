@@ -3,11 +3,11 @@ ward: 3
 name: "Destination verification and guarded merge"
 epic: "delivery"
 review_mode: "delegated"
-status: "gold"
+status: "complete"
 dependencies: ["delivery-002"]
 layer: "typescript"
 estimated_tests: 10
-completed: null
+completed: "2026-12-28"
 review_round: 2
 ---
 

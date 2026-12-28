@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "carbon",
+  "note": "Godkendt ved Gold (runde 2): Alle tidligere indsigelser fra runde 0 og runde 1 er fuldt ud udbedret, og både implementering, afgrænsning og testevidens opfylder specifikationen for delivery-003. I src/commands/delivery-integration.ts sammensmelter prepare() nu target og source med git merge-tree --write-tree uden den fejlagtige diff(source, tree)-afvisning, så konfliktfrit 3-vejs-merge (herunder ikke-konfliktende target-opdateringer på epic under en correction, opdateret .wdd/config.json på main og delte filer) genopbygger og gentester det faktiske to-forældres merge-commit i et isoleret git-worktree uden krav om fornyet owner-accept, mens reelle merge-konflikter, source-drift, ændret integrationskommando, uautoriseret leveringspolitik og ændring/sletning af immutabel historisk review-evidens afvises sikkert. Fuld historik håndhæves mod shallow clones, grafts og replace-refs, og coordinateMerge() håndhæver engangsbrug af evidens, opdateret status før intent-persistens samt atomisk dual-ref CAS via git update-ref --stdin (og blokerer uovervåget GitHub-merge med eksplicit begrundelse uden direkte push eller mutationer). I src/commands/delivery-github.ts verificeres PR-identitet, mergeQueue, mergeCommitAllowed, reviewRequests, latestOpinionatedReviews, reviews, reviewThreads og statusCheckRollup.contexts fuldt pagineret via eksisterende autentificeret gh-værktøj uden admin-bypass eller credential-logning. Diffet overholder planens tildelte filer og tests nøje, og evidensen viser grønne, ikke-trivielle kørsler uden skips (test: 5, negative: 10, smoke: 2, regression: 296) inklusive RED_DELIVERY_INTEGRATION-assertions.",
+  "commit": "c9df53600733059ea2bdb58c23a4b5d68e320a69",
+  "evidence": "90e92fca9def31d12767186c4d729ce02996d5afc6fefcc91e28166808f03ccb",
+  "subject": "delivery-003.2.gold.json",
+  "time": "2026-12-28T16:06:00.670Z"
+}
