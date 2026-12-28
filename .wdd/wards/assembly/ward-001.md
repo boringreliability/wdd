@@ -3,7 +3,7 @@ ward: 1
 name: "Verify the combined PR tree, parents and recorded evidence"
 epic: "assembly"
 review_mode: "delegated"
-status: "planned"
+status: "red"
 dependencies: []
 layer: "typescript"
 estimated_tests: 10
