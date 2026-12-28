@@ -170,3 +170,22 @@ test("resume cannot substitute an older accepted revision",async t=>{
   f.git("switch","-q","--detach",f.head);f.git("update-ref","refs/heads/epic",f.head);
   assert.throws(()=>a.deliver(f.input,"resume"),/ancestry|descendant/);assert.equal(f.tip(),f.target);
 });
+
+for(const lost of [true,false])test("manual repair after missing target config, lost evidence="+lost,async t=>{
+  const f=await setup(t),a=await api();
+  const base=lost?f.move("main",".wdd/reviews/demo/prior.sig","keep"):f.target;
+  assert.throws(()=>f.run(s=>{if(s==="intent")throw Error("stop");}),/stop/);
+  const bad=f.git("commit-tree",f.head+":.wdd","-p",base,"-p",f.head,"-m","no config");
+  f.git("update-ref","refs/heads/main",bad,base);
+  assert.throws(()=>a.deliver(f.input,"resume"),/blocked/);
+  const source=await revise(f,"repair");
+  const fixed=f.git("commit-tree",source+"^{tree}","-p",bad,"-p",source,"-m","repair");
+  f.git("update-ref","refs/heads/main",fixed,bad);
+  const run=()=>a.recover(f.input,{attempt:a.status(f.root).id,revision:fixed,actor:"dennis"});
+  if(lost){assert.throws(run,/historical evidence/);return;}
+  assert.equal(run().actual,fixed);
+  f.git("update-ref","refs/heads/main",bad,fixed);
+  assert.throws(()=>f.run(),/blocked/);
+  f.git("update-ref","refs/heads/main",fixed,bad);
+  assert.equal(a.deliver(f.input,"recheck").actual,fixed);
+});

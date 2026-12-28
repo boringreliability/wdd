@@ -111,3 +111,21 @@ if(process.argv[1]?.endsWith("delivery-recovery-test.test.ts")){
     assert.equal(f.git("rev-list","--count",f.target+"..main","--first-parent"),"1");
   });
 }
+
+if(process.argv[1]?.endsWith("delivery-recovery-test.test.ts"))test("first parent after external fast-forward is not a merged source",async t=>{
+  const f=await setup(t),a=await api();
+  f.git("update-ref","refs/heads/main",f.target+"^",f.target);
+  assert.throws(()=>f.run(s=>{if(s==="intent")throw Error("stop");}),/stop/);
+  const old=a.status(f.root);
+  f.git("update-ref","refs/heads/main",f.head,old.target);
+  assert.throws(()=>a.deliver(f.input,"resume"),/blocked/);
+  const source=await revise(f,"owner repair");
+  const fixed=f.git("commit-tree",source+"^{tree}","-p",f.head,"-p",source,"-m","repair");
+  f.git("update-ref","refs/heads/main",fixed,f.head);
+  assert.throws(()=>a.deliver(f.input,"recheck"),/blocked|unknown/);
+  assert.equal(a.status(f.root).actual,undefined,"RED_DELIVERY_RECOVERY misidentified repair as original merge");
+  const request={attempt:old.id,revision:fixed,actor:"dennis"};
+  assert.throws(()=>a.recover({...f.input,epic:"other"},request),/attempt|epic/);
+  const done=a.recover(f.input,request);
+  assert.equal(done.actual,fixed);assert.equal(done.phase,"verified");assert.equal(f.tip(),fixed);
+});
