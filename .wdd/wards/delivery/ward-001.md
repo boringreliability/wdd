@@ -3,7 +3,7 @@ ward: 1
 name: "Project policy and authority"
 epic: "delivery"
 review_mode: "delegated"
-status: "planned"
+status: "red"
 dependencies: []
 layer: "typescript"
 estimated_tests: 10
