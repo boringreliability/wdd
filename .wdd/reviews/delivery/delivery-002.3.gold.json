@@ -1,0 +1,88 @@
+{
+  "id": "delivery-002",
+  "phase": "gold",
+  "round": 3,
+  "commit": "6b34e6594a99b3d862ff7f41f68814b05e1506ee",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T15:06:13.482Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-002"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":4,\"failed\":0,\"skipped\":0,\"detail\":\"test 4 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "negative",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "negative",
+        "delivery-002"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":7,\"failed\":0,\"skipped\":0,\"detail\":\"negative 7 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "smoke",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "smoke",
+        "delivery-002"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":2,\"failed\":0,\"skipped\":0,\"detail\":\"smoke 2 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "regression",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "regression",
+        "delivery-002"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":279,\"failed\":0,\"skipped\":0,\"detail\":\"regression 279 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ],
+  "red": "f8fde319c842042c393701cf8ffc3a4ab1b59213e8c1825e229f62addcf9d093",
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "red",
+        "commit": "5fd69d1d68452f45469ccec26ba2be7547c27b7e",
+        "reviewer": "opus",
+        "reason": "De to RED_DELIVERY_ACCEPTANCE-assertions er reelle og fejler på den manglende adfærd (binding af tree/grant i integrationsrapporten og afvisning af ugyldigt target), og scope er overholdt. Men testene dækker ikke flere eksplicitte og sikkerhedskritiske krav i specen: (1) Manglende binding: ingen test bruger et mandat uden delivery og viser, at verifyDelivery afviser det. Kun config={} afprøves, selv om fixture allerede har en delivery-parameter. (2) Legacy-evidens: ingen test viser, at ældre evidens uden binding fortsat kan verificeres historisk uden at give merge-autoritet. (3) Ny accept må ikke slette den gamle: der testes kun, at en gentaget accept på samme commit afvises. Forløbet med ændret leverance, frisk integration, ny ejerbeslutning og bevaret tidligere rapport og kvittering mangler. Assertion med git show på det gamle commit beviser det ikke, da commit-objektet er uforanderligt uanset implementeringen. (4) Signed mode: kun den positive smoke-test dækker signed. Redigeret rapport eller signatur og blandede modes afprøves kun fra recorded mode. (5) Mutationsløkken bruger assert.throws uden fejlmønster og uden positiv kontrol. Fra anden iteration er HEAD detached, mens epic stadig peger på første mutations commit, så en implementering, der kontrollerer source-branchen, kan kaste af den grund. Sletning, rename, executable bit, symlink samt ændret rapport og kvittering kan dermed bestå uden at være kontrolleret. Tilføj en kontrol, hvor det umuterede baseline-commit godkendes under samme branch-tilstand, og nulstil epic for hver mutation eller match på den specifikke fejlårsag. (6) Historikudskiftning, fx et amended eller genskabt integrationscommit med samme tree, er ikke testet; kun ændring efterfulgt af revert er dækket.",
+        "categories": [
+          "insufficient_coverage"
+        ],
+        "digest": "6a9836ff9d2d10779d1c23b4c848faac3b7da1d32441be16badba33ee69065ab"
+      },
+      {
+        "round": 1,
+        "phase": "gold",
+        "commit": "3b092250b14eecc6a8459f6824f1d734f1388e0f",
+        "reviewer": "carbon",
+        "reason": "Scope, check-evidens og hovedparten af indvendingerne fra Red runde 0 (manglende delivery-binding, historisk verifikation af legacy-evidens uden merge-autoritet, signed negative tests, positiv detached-HEAD-kontrol og historikudskiftning med identisk tree) er løst, men der udestår en kritisk implementeringsfejl omkring uforanderlig evidens samt huller i den negative testdækning: (1) Sletning eller omskrivning af tidligere accept i branch-historikken opdages ikke (`implementation_defect`): `verifyDelivery` i `src/commands/delivery-acceptance.ts` inspicerer kun `git diff-tree` for selve accept-committet (`integration..head`), mens `reviewedIntegration` kun validerer det angivne epic fra dets eget `mandate.json` (`m.base..integration`). Hvis et commit efter en tidligere accept (`first`) sletter eller ændrer tidligere committet evidens/kvitteringer under `.wdd/reviews/` (fx fjerner `.wdd/reviews/demo/` eller redigerer tidligere rapport/kvittering, før der oprettes nyt mandat, frisk integration og ny accept på enten `second` eller et genstartet `demo`), er `first` fortsat ancestor til `head`, men `verifyDelivery` godkender alligevel `head`, selv om den tidligere accept er slettet. `verifyDelivery` skal håndhæve på tværs af historikken frem til `head`, at tidligere committede kvitteringer (`.approval.json`/`.sig`) og accepterede rapporter ikke i noget efterfølgende commit er slettet, omdøbt, mode-ændret eller ændret. Derudover låser `delivery-acceptance.ts` rapporten til én fast sti `.wdd/reviews/<epic>/<epic>.integration.json` med krav om status `A`, så en ændret leverance på samme epic ikke kan få frisk integration og ny ejerbeslutning med bevaret tidligere rapport og kvittering (og `review.ts` må aldrig overskrive en allerede accepteret rapport). (2) Manglende negativ test for at ny accept ikke kan slette den gamle samt ucommittet mixed-mode i recorded mode (`insufficient_coverage`): Testen `a revised delivery requires new integration and acceptance, preserving the first` i `src/delivery-acceptance-negative.test.ts` kører blot et nyt epic `second` i `.wdd/reviews/second/` og konstaterer, at `.wdd/reviews/demo/` stadig ligger urørt; den afprøver aldrig, at et forsøg på at slette eller ændre den første rapport/kvittering under en ny leverance og ny accept faktisk afvises af `verifyDelivery` (spec: `Prove a new acceptance cannot erase the old one`). Desuden skrives `report + '.sig'` i første test i `src/delivery-acceptance-negative.test.ts` kun som en ucommittet fil og tjekkes med et nøgent `assert.throws(check)` uden fejlmønster, så kaldet stopper allerede ved `dirty delivery` før `mixed receipt modes` / `unexpected acceptance delta` testes for committet recorded mode. Tilføj fejlmønstre i test 1 og en committet `.sig`-mutation i recorded mode.",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "064fee462148b5305db1d582257ed18fa29314e8f962c52245c84b5a8558c5d2"
+      }
+    ]
+  }
+}
