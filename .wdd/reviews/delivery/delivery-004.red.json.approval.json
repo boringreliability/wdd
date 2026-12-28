@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "opus",
+  "note": "Red er gyldig. Begge tests i test-checket fejler (0 bestået, 2 fejlet, 0 skipped) med markøren RED_DELIVERY_RECOVERY. Fejlene rammer manglende adfærd og ikke blot et manglende modul, fordi setup falder tilbage til den eksisterende prepare/coordinateMerge og udfører et rigtigt merge. Den første test verificerer først merge-commitens parents og fejler derefter på den manglende journal i refs/wdd/delivery. Den anden kræver en ny integrationskørsel på den faktiske merge-commit (runs = xx). De øvrige tests dækker crash før og efter submission, tabt svar uden gensubmission, samtidig proces i søsterworktree, død worker og lås, slettet, korrupt og tilbagespolet journal, fejlet post-check med blokering af andre epics og corrections, recheck af samme resultat, en anden aktørs merge under en senere target tip, omskrevet destination samt afvisning ved remote uden fælles autoritet. Assertions er konkrete på SHA, tree, parents, fase og antal kørsler. Diffen ændrer kun de tre tildelte testfiler, og der er ingen live merges eller modelkald. Negative- og smoke-testene er kun vurderet ud fra koden, da pakken ikke indeholder kørselsresultater for dem. Ved Gold skal det efterprøves, at negative, smoke og regression faktisk består, at hemmeligheder holdes ude af journal og diagnostik, at en ny levering kan gennemføres efter et verificeret recheck, og at en eventuel ejerstyret recovery kræver verificeret korrigeret tilstand, da disse punkter ikke har direkte assertions her.",
+  "commit": "e31659f2b6be6f3798d6657df1dba7f8cfdc0c98",
+  "evidence": "fe260daa99251f9946508f62d6173d1294ccd7951d2e9ce4936d4b62775a68e8",
+  "subject": "delivery-004.red.json",
+  "time": "2026-12-28T16:07:52.912Z"
+}
