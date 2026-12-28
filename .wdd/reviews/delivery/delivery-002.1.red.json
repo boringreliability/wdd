@@ -1,0 +1,39 @@
+{
+  "id": "delivery-002",
+  "phase": "red",
+  "round": 1,
+  "commit": "38398f229158ffa9f32c94b983d5f026bd883b4a",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T13:44:22.082Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-002"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":0,\"failed\":2,\"skipped\":0,\"detail\":\"RED_DELIVERY_ACCEPTANCE integration report binds tree and authorized route before owner signs, an invalid target cannot enter an owner mandate\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nintegration report binds tree and authorized route before owner signs RED_DELIVERY_ACCEPTANCE integration must carry tree and grant\n+ actual - expected\n\n+ undefined\n- {\n-   grant: {\n-     action: 'release',\n-     epicBranch: 'epic',\n-     main: 'main',\n-     policy: 'after_acceptance',\n-     repository: 'team/project',\n-     source: 'epic',\n-     target: 'main',\n-     version: 1\n-   },\n-   tree: '549a32f59e1e48ee5819ca6ea0e08fddd50a2443'\n- }\n\nan invalid target cannot enter an owner mandate Missing expected rejection: RED_DELIVERY_ACCEPTANCE invalid route\n"
+    }
+  ],
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "red",
+        "commit": "5fd69d1d68452f45469ccec26ba2be7547c27b7e",
+        "reviewer": "opus",
+        "reason": "De to RED_DELIVERY_ACCEPTANCE-assertions er reelle og fejler på den manglende adfærd (binding af tree/grant i integrationsrapporten og afvisning af ugyldigt target), og scope er overholdt. Men testene dækker ikke flere eksplicitte og sikkerhedskritiske krav i specen: (1) Manglende binding: ingen test bruger et mandat uden delivery og viser, at verifyDelivery afviser det. Kun config={} afprøves, selv om fixture allerede har en delivery-parameter. (2) Legacy-evidens: ingen test viser, at ældre evidens uden binding fortsat kan verificeres historisk uden at give merge-autoritet. (3) Ny accept må ikke slette den gamle: der testes kun, at en gentaget accept på samme commit afvises. Forløbet med ændret leverance, frisk integration, ny ejerbeslutning og bevaret tidligere rapport og kvittering mangler. Assertion med git show på det gamle commit beviser det ikke, da commit-objektet er uforanderligt uanset implementeringen. (4) Signed mode: kun den positive smoke-test dækker signed. Redigeret rapport eller signatur og blandede modes afprøves kun fra recorded mode. (5) Mutationsløkken bruger assert.throws uden fejlmønster og uden positiv kontrol. Fra anden iteration er HEAD detached, mens epic stadig peger på første mutations commit, så en implementering, der kontrollerer source-branchen, kan kaste af den grund. Sletning, rename, executable bit, symlink samt ændret rapport og kvittering kan dermed bestå uden at være kontrolleret. Tilføj en kontrol, hvor det umuterede baseline-commit godkendes under samme branch-tilstand, og nulstil epic for hver mutation eller match på den specifikke fejlårsag. (6) Historikudskiftning, fx et amended eller genskabt integrationscommit med samme tree, er ikke testet; kun ændring efterfulgt af revert er dækket.",
+        "categories": [
+          "insufficient_coverage"
+        ],
+        "digest": "6a9836ff9d2d10779d1c23b4c848faac3b7da1d32441be16badba33ee69065ab"
+      }
+    ]
+  }
+}

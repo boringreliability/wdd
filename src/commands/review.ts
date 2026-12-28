@@ -1,3 +1,4 @@
+import { authorizeDelivery, type DeliveryGrant } from "./delivery-policy.js";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -20,12 +21,14 @@ type Plan = {
   checks: Record<string, string[]>;
 };
 type Policy = {
+  delivery?: DeliveryGrant;
   approval?: { mode: "recorded"; owner: string; reviewers?: Record<string, string[]> };
   integration: string[];
   wards: Record<string, Plan>;
 };
 type Phase = "red" | "gold" | "integration";
 type Run = {
+  delivery?: { grant: DeliveryGrant; tree: string };
   id: string;
   phase: Phase;
   round: number;
@@ -198,6 +201,7 @@ class Review {
   readonly mandateFile: string;
   readonly trust?: Trust;
   readonly owner?: string;
+  readonly delivery?: DeliveryGrant;
   readonly policyHash: string;
   readonly specs = new Map<string, string>();
 
@@ -209,6 +213,10 @@ class Review {
     this.mandateFile = path.join(this.folder, "mandate.json");
     const prefix = path.join(root, ".wdd", "epics", slug);
     this.policy = json(prefix + ".review.json");
+    if (this.policy.delivery !== undefined) {
+      const project = json(path.join(root, ".wdd", "config.json"));
+      this.delivery = authorizeDelivery(project, project, this.policy.delivery, this.policy.delivery);
+    }
     // A missing approval setting always selects the original signed protocol.
     if (this.policy.approval !== undefined) {
       const a = this.policy.approval;
@@ -614,6 +622,11 @@ class Review {
     }
     const retry = this.retry(id, phase, run.commit, m.base);
     requireThat(JSON.stringify(retry) === JSON.stringify(run.retry), "changed retry evidence");
+    if (phase === "integration" && this.delivery) {
+      requireThat(run.delivery?.tree === git(this.root, "rev-parse", run.commit + "^{tree}").trim()
+        && JSON.stringify(run.delivery.grant) === JSON.stringify(this.delivery),
+        "invalid delivery binding");
+    }
     if (phase === "integration") this.allComplete(run.commit);
     else {
       const plan = this.policy.wards[id];
@@ -697,6 +710,9 @@ class Review {
       checks: [],
     };
     if (phase === "gold") run.red = digest(read(this.filename(id, "red")));
+    if (phase === "integration" && this.delivery) {
+      run.delivery = { grant: this.delivery, tree: git(this.root, "rev-parse", commit + "^{tree}").trim() };
+    }
     run.retry = this.retry(id, phase, commit, m.base);
     for (const [name, argv] of Object.entries(this.commands(id, phase))) {
       const check = executeCheck(this.root, name, argv);
@@ -716,6 +732,17 @@ class Review {
     }
     console.log("Inspect the evidence before approval:", file);
   }
+}
+
+// Only the delivery verifier calls this after proving a clean committed snapshot.
+// Corrections need a verified integration and all delegated gates, while the
+// final release also needs the owner's decision on the integration report.
+export function reviewedIntegration(root: string, slug: string) {
+  const review = new Review(root, slug);
+  requireThat(review.delivery, "missing delivery binding");
+  const run = review.check(slug, "integration", false, undefined, undefined,
+    review.delivery.action === "correction");
+  return { run, grant: review.delivery, mode: review.owner ? "recorded" : "signed" } as const;
 }
 
 export async function reviewCommand(root: string, args: string[]) {
