@@ -1,13 +1,18 @@
 # Progress — wdd
 
 ## Summary
-24 of 31 Wards complete · 244 estimated tests · 0 blocked
+29 of 36 Wards complete · 294 estimated tests · 0 blocked
 
 ## Ward Status
 | Ward | Name | Tests | Status | Date |
 |------|------|-------|--------|------|
 | context-001 | Derived working memory | 14 | ✅ Complete | 2026-08-18 |
 | context-002 | Dogfood working memory | 4 | 📋 Planned | - |
+| delivery-001 | Project policy and authority | 10 | ✅ Complete | 2026-12-28 |
+| delivery-002 | Accepted content and immutable evidence | 10 | ✅ Complete | 2026-12-28 |
+| delivery-003 | Destination verification and guarded merge | 10 | ✅ Complete | 2026-12-28 |
+| delivery-004 | Durable recovery and failed post-checks | 10 | ✅ Complete | 2026-12-28 |
+| delivery-005 | CLI, documentation and end-to-end compatibility | 10 | ✅ Complete | 2026-12-28 |
 | 001 | Project Scaffold + Init | 10 | ✅ Complete | 2026-03-14 |
 | 002 | Ward Creation | 8 | ✅ Complete | 2026-03-14 |
 | 003 | Ward Status Transitions | 10 | ✅ Complete | 2026-03-14 |
@@ -39,4 +44,4 @@
 | 026 | WDD Copilot Adapter | 7 | ✅ Complete | 2026-06-03 |
 
 ## Test Summary
-- Estimated total: 244
+- Estimated total: 294
