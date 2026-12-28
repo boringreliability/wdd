@@ -1,0 +1,68 @@
+{
+  "approval": {
+    "mode": "recorded",
+    "owner": "dennis",
+    "reviewers": {
+      "opus": [
+        "node",
+        ".wdd/assembly-review.mjs",
+        "opus"
+      ],
+      "carbon": [
+        "node",
+        ".wdd/assembly-review.mjs",
+        "carbon"
+      ]
+    }
+  },
+  "integration": [
+    "node",
+    ".wdd/assembly-check.mjs",
+    "integration"
+  ],
+  "wards": {
+    "assembly-001": {
+      "author": "codex",
+      "red": "opus",
+      "gold": "carbon",
+      "files": [
+        "tools/assembly/verify.mjs"
+      ],
+      "tests": [
+        "tools/assembly/test.test.mjs",
+        "tools/assembly/negative.test.mjs",
+        "tools/assembly/smoke.test.mjs"
+      ],
+      "failure": "RED_ASSEMBLY",
+      "checks": {
+        "test": [
+          "node",
+          ".wdd/assembly-check.mjs",
+          "test",
+          "assembly-001"
+        ],
+        "negative": [
+          "node",
+          ".wdd/assembly-check.mjs",
+          "negative",
+          "assembly-001"
+        ],
+        "smoke": [
+          "node",
+          ".wdd/assembly-check.mjs",
+          "smoke",
+          "assembly-001"
+        ],
+        "regression": [
+          "node",
+          ".wdd/assembly-check.mjs",
+          "regression",
+          "assembly-001"
+        ]
+      },
+      "retry": {
+        "coverageTarget": "base"
+      }
+    }
+  }
+}
