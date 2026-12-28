@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "opus",
+  "note": "Red er opfyldt. Testkørslen (exit 1, 3 bestået, 8 fejlet, 0 skipped) stemmer med de 11 værdier i delivery-policy-test.test.ts: de tre gyldige tilfælde (undefined, manual, after_acceptance) består, og null, true, false, 1, {}, [], \"automatic\" og \"after_acceptance \" fejler på adfærds-assertionen RED_DELIVERY_POLICY. Fejlene viser, at validateProject i dag accepterer ugyldig merge_policy, og de skyldes ikke import- eller setup-fejl. Testen kontrollerer også, at config.json er uændret efter validering. Diffen indeholder kun de tre tildelte testfiler og ingen implementation. Negative- og smoke-testene dækker source-branch opt-in, ændret policy, forkert repository, source og action, versionsafvigelse, correction mod main, main-alias, environment override og de to tilladte ruter. De importerer delivery-policy.js, som ikke indgår i diffen, og pakken indeholder ingen kørsel af dem, så de tæller ikke som Red-bevis. Skal afklares ved Gold: (1) negative, smoke og regression skal have reelle, beståede kørsler. (2) writes-tælleren er i praksis overflødig, fordi den kun øges, hvis authorizeDelivery ikke kaster; nul mutationer bør vises med en provider-stub eller ved, at modulet beviseligt ingen provider-kald har. (3) Regexen /policy|authority|scope/i kan matche en utilsigtet TypeError ved null-mandat, så implementationen skal afvise mandatet eksplicit. (4) Syntaktisk ugyldig JSON i config.json, fejlstavet nøglenavn og read-only status er ikke direkte testet og skal dækkes eller begrundes.",
+  "commit": "1ec3e7452c543487495bbd5c4dcbcfbed1444f28",
+  "evidence": "65495afe52fa578e22ff6d30f69c765e5e0115ee7feeb1d4081299e8f0a4e5d1",
+  "subject": "delivery-001.red.json",
+  "time": "2026-12-28T13:32:23.159Z"
+}

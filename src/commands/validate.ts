@@ -1,3 +1,4 @@
+import { readPolicy } from "./delivery-policy.js";
 import { reviewGate } from "./review.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -57,9 +58,9 @@ export function validateProject(
   const configPath = path.join(wddDir, "config.json");
   if (fs.existsSync(configPath)) {
     try {
-      JSON.parse(fs.readFileSync(configPath, "utf-8"));
-    } catch {
-      errors.push("config.json is not valid JSON");
+      readPolicy(JSON.parse(fs.readFileSync(configPath, "utf-8")));
+    } catch (error) {
+      errors.push(error instanceof SyntaxError ? "config.json is not valid JSON" : String(error));
     }
   }
 
