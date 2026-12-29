@@ -1,0 +1,24 @@
+{
+  "id": "lineage-001",
+  "phase": "red",
+  "round": 0,
+  "commit": "f37a2a1ab9ff5132f4aa14a6d8109036aa713979",
+  "mandate": "8af14f316cb32a2470c1a10ba4924aecc7b16ea849f1391c4b45aa434f1c8b9e",
+  "time": "2026-12-29T20:17:50.181Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/lineage-check.mjs",
+        "test",
+        "lineage-001"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":1,\"failed\":1,\"skipped\":0,\"detail\":\"RED_LINEAGE same accepted tree at the exact PR #3 merge with both ordered parents\"}\n",
+      "stderr": "\nadded 9 packages in 982ms\nnpm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   esbuild@0.27.4 (postinstall: node install.js)\nnpm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nsame accepted tree at the exact PR #3 merge with both ordered parents RED_LINEAGE genuine PR #3 merge refused despite exact parents and accepted tree\n"
+    }
+  ]
+}
