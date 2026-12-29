@@ -87,10 +87,14 @@ function verifyAcceptance(files,tip) {
   requireThat(output.trim() === 'Checked recorded acceptance (identity unverified) at '+revision &&
     run.commit === revision,'invalid lineage review');
   const [check] = run.checks;
+  const round = files.get(ward).toString().match(/^review_round: (\d+)$/m)?.[1];
+  const gold = JSON.parse(files.get('.wdd/reviews/lineage/lineage-001'+(round ? '.'+round : '')+'.gold.json'));
+  const counts = gold.checks.map(item=>JSON.parse(item.stdout).passed);
+  const total = 376 + counts[0] + counts[1] + counts[2];
   const result = JSON.parse(check.stdout);
   requireThat(run.checks.length === 1 && check.name === 'integration' && check.exit === 0 &&
     JSON.stringify(check.argv) === JSON.stringify(['node','.wdd/lineage-check.mjs','integration']) &&
-    Number.isSafeInteger(result.passed) && result.passed > 376 && result.failed === 0 &&
+    Number.isSafeInteger(result.passed) && result.passed === total && counts[3] === total && result.failed === 0 &&
     result.skipped === 0 && result.detail === 'integration '+result.passed+' tests head='+revision+
       ' tree='+treeOf(revision)+' original=376','wrong lineage integration binding');
 }
@@ -98,15 +102,21 @@ function verifyAcceptance(files,tip) {
 function checkEdges(tip) {
   requireThat(parents(lineagePlan) === main && parents(lineage) === lineagePlan,'wrong lineage plan');
   const spec = id=>git('show',id+':'+ward);
-  const fixed = text=>text.replace(/^status: .*$/m,'').replace(/^completed: .*$/m,'');
+  const fixed = text=>text.replace(/^review_round: [1-9]\d*\n/m,'').replace(/^status: .*$/m,'').replace(/^completed: .*$/m,'');
   const original = fixed(spec(lineage));
   let current = lineage;
+  let round = 0;
   let phase = 'planned';
   for (const row of git('rev-list','--reverse','--parents',tip,'^'+lineage).split('\n').filter(Boolean)) {
     const [id,parent,...extra] = row.split(' ');
     requireThat(parent === current && !extra.length,'unexpected parent in correction lineage');
     const text = spec(id);
     const status = text.match(/^status: "(\w+)"$/m)?.[1];
+    const nextRound = Number(text.match(/^review_round: (\d+)$/m)?.[1] ?? 0);
+    const retry = nextRound === round+1 && status === 'red';
+    requireThat(retry || (nextRound === round && !(status === 'red' &&
+      ['gold','approved'].includes(phase))),'invalid lineage round');
+    round = nextRound;
     const transitions = {planned:['red'],red:['red','approved','gold'],approved:['gold','red'],
       gold:['gold','red','complete'],complete:['complete']};
     requireThat(fixed(text) === original && transitions[phase]?.includes(status) &&
@@ -116,7 +126,7 @@ function checkEdges(tip) {
     for (let i=0; i<changes.length; i+=2) {
       const type = changes[i], file = changes[i+1];
       const added = type === 'A';
-      const valid = file === ward && type === 'M' && status !== phase ||
+      const valid = file === ward && type === 'M' && (status !== phase || retry) ||
         tests.has(file) && status === 'red' && (added || type === 'M') ||
         file === 'tools/assembly/verify.mjs' && status === 'gold' && type === 'M' ||
         runRecord(file) && added && phase !== 'complete' ||
@@ -155,6 +165,13 @@ function history(head,files,ancestors) {
       'missing lineage acceptance');
   }
   const tip = second || head;
+  // No changes are permitted after the acceptance pair, even if reverted.
+  if (!second && files.has(report) && !delta(destination,head).includes(report)) {
+    const changed = git('log','-1','--format=%H','--',report);
+    const paths = list('log','--format=','--no-renames','--name-only','-z',changed+'..'+head);
+    requireThat(!paths.length,'unauthorized historical change: '+paths[0]);
+    throw Error('wrong lineage acceptance delta');
+  }
   requireThat(ancestors.has(lineage),'wrong correction ancestry');
   if (files.has(report) || files.has(receipt)) verifyAcceptance(files,tip);
   checkEdges(tip);
@@ -192,6 +209,8 @@ function verifyEpic(files,slug,accepted,revision,count,anchor=source) {
   for (const [file,bytes] of files) {
     if (!file.startsWith(dir) || !/\.(approval|receipt)\.json$/.test(file)) continue;
     const name = file.slice(dir.length).replace(/\.(approval|receipt)\.json$/,'');
+    requireThat(bytes.equals(execFileSync('git',['--no-replace-objects','show',accepted+':'+file])),
+      'invalid receipt: '+file);
     const receipt = JSON.parse(bytes);
     const evidence = files.get(dir+name);
     const data = JSON.parse(evidence);
