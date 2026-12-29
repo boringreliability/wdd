@@ -1,0 +1,23 @@
+{
+  "id": "lineage",
+  "phase": "integration",
+  "round": 0,
+  "commit": "62e909b1bda4e5f859fdf2e282f23be032910844",
+  "mandate": "8af14f316cb32a2470c1a10ba4924aecc7b16ea849f1391c4b45aa434f1c8b9e",
+  "time": "2026-12-29T20:54:27.693Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "integration",
+      "argv": [
+        "node",
+        ".wdd/lineage-check.mjs",
+        "integration"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":411,\"failed\":0,\"skipped\":0,\"detail\":\"integration 411 tests head=62e909b1bda4e5f859fdf2e282f23be032910844 tree=d40b22ab1707caee75caed8c09b24d9127a987b8 original=376\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ]
+}
