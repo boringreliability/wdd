@@ -119,6 +119,8 @@ function checkEdges(tip) {
     const text = spec(id);
     const status = text.match(/^status: "(\w+)"$/m)?.[1];
     const nextRound = Number(text.match(/^review_round: (\d+)$/m)?.[1] ?? 0);
+    // A mixed rejection freezes the rejected implementation through
+    // fresh Red. WDD requires a new Red for every Gold retry.
     const retry = nextRound === round+1 && status === 'red';
     requireThat(retry || (nextRound === round && !(status === 'red' &&
       ['gold','approved'].includes(phase))),'invalid lineage round');
@@ -150,7 +152,7 @@ function checkEdges(tip) {
 
 function history(head,files,ancestors) {
   if (!ancestors.has(main) && head !== assembly) {
-    requireThat(!ancestors.has(assembly) && parents(head) !== base,'unrecognized assembly merge');
+    requireThat(!ancestors.has(assembly) && !ancestors.has(base) && !parents(head).includes(' '),'unrecognized assembly merge');
     assemblyHistory(head);
     requireThat(git('rev-list',assembly).split('\n').includes(head),'unrecognized assembly merge');
     return;
@@ -162,18 +164,14 @@ function history(head,files,ancestors) {
     treeOf(assembly) === acceptedTree,'unrecognized assembly merge');
   if (head === main) return;
 
-  // A report-only acceptance commit is a valid second parent, but a prior
-  // delivery merge is not. Known fixture limitation: the negative test using
-  // f.head as an unaccepted tip fails on the acceptance commit itself (15/16
-  // in a disposable simulation), though it passes on the integration and
-  // delivery revisions. A stable unaccepted fixture needs a revised Red.
   // Only the final delivery may introduce a second parent. Check the
   // correction side separately, including every intermediate commit.
   const [destination,second,...others] = parents(head).split(' ');
   if (second) {
     requireThat(destination === main && !others.length,'wrong lineage destination');
     requireThat(treeOf(head) === treeOf(second),'wrong lineage merge tree');
-    requireThat(parents(second).split(' ').length === 1 && files.has(report) && files.has(receipt),
+    requireThat(/^[a-f0-9]{40}$/.test(parents(second)),'wrong lineage tip');
+    requireThat(files.has(report) && files.has(receipt),
       'missing lineage acceptance');
   }
   const tip = second || head;
