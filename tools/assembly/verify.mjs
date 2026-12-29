@@ -152,7 +152,7 @@ function checkEdges(tip) {
 
 function history(head,files,ancestors) {
   if (!ancestors.has(main) && head !== assembly) {
-    requireThat(!ancestors.has(assembly) && !ancestors.has(base) && !parents(head).includes(' '),'unrecognized assembly merge');
+    requireThat(!ancestors.has(assembly) && parents(head) !== base && !parents(head).includes(' '),'unrecognized assembly merge');
     assemblyHistory(head);
     requireThat(git('rev-list',assembly).split('\n').includes(head),'unrecognized assembly merge');
     return;
@@ -215,6 +215,10 @@ function verifyEpic(files,slug,accepted,revision,count,anchor=source) {
   requireThat(!git('diff','--name-only',accepted,anchor,'--',dir),'changed review tree: '+slug);
   const ancestors = new Set(git('rev-list',accepted).split('\n'));
   const mandateDigest = hash(files.get(dir+'mandate.json'));
+  const pinned = new Map(list('ls-tree','-rz',accepted,'--',dir).map(entry=>{
+    const [meta,file] = entry.split('\t');
+    return [file,meta];
+  }));
   let seen = 0;
   for (const [file,bytes] of files) {
     if (!file.startsWith(dir) || !/\.(approval|receipt)\.json$/.test(file)) continue;
@@ -242,7 +246,8 @@ function verifyEpic(files,slug,accepted,revision,count,anchor=source) {
       if (name.endsWith('.invalidated.json'))
         requireThat(data.author === actor && data.red === hash(original),'wrong invalidation: '+file);
     }
-    requireThat(bytes.equals(execFileSync('git',['--no-replace-objects','show',accepted+':'+file])),
+    const oid = hash(Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes]),'sha1');
+    requireThat(pinned.get(file) === '100644 blob '+oid,
       'invalid receipt: '+file);
     seen++;
   }
