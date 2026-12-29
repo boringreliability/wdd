@@ -50,7 +50,14 @@ for(const [label,file,change,cause] of [
 
 test('reject an unaccepted correction even with exact content',t=>{
   const f=fixture(t);
-  positive(f,f.head);
-  at(f,merge(f,[main,f.head],f.head+'^{tree}'));
+  const candidate='a66b9d061201b39e07859f9a58ecb94d5a14e3e1';
+  positive(f,candidate);
+  assert.equal(f.git('ls-tree','-r','--name-only',candidate,'--',
+    '.wdd/reviews/lineage/lineage.integration.json',
+    '.wdd/reviews/lineage/lineage.integration.json.approval.json'),'');
+  const id=merge(f,[main,candidate],candidate+'^{tree}');
+  at(f,id);
+  assert.equal(f.git('show','-s','--format=%P %T',id),
+    main+' '+candidate+' '+f.git('rev-parse',candidate+'^{tree}'));
   f.reject('missing lineage acceptance');
 });

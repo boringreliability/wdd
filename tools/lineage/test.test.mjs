@@ -35,3 +35,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     positive(f,main,true);
   });
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  test('diagnose PR #3 with the unaccepted integration as second parent',t=>{
+    const f=fixture(t);
+    positive(f,main);
+    const revision='daa87dcb81302526f3e86d6ae31ff738f2fd0027';
+    assert.equal(f.git('rev-parse',accepted+'^'),revision);
+    const id=merge(f,[base,revision],tree);
+    at(f,id);
+    assert.equal(f.git('show','-s','--format=%P %T',id),base+' '+revision+' '+tree);
+    const r=verify(f.root);
+    assert.equal(r.status,1);
+    assert.equal(r.stdout,'');
+    if(r.stderr.trim()==='Assembly verification failed: unexpected parent in assembly lineage')
+      assert.fail('RED_LINEAGE substituted approval misdiagnosed as a linear ancestry failure');
+    assert.equal(r.stderr.trim(),'Assembly verification failed: unrecognized assembly merge');
+  });
+}
