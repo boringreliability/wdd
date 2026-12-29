@@ -89,6 +89,12 @@ function verifyAcceptance(files,tip) {
   const [check] = run.checks;
   const round = files.get(ward).toString().match(/^review_round: (\d+)$/m)?.[1];
   const gold = JSON.parse(files.get('.wdd/reviews/lineage/lineage-001'+(round ? '.'+round : '')+'.gold.json'));
+  const red = JSON.parse(files.get('.wdd/reviews/lineage/lineage-001'+(round ? '.'+round : '')+'.red.json'));
+  // An endpoint diff alone would conceal transient edits after a decision.
+  for (const [from,to,paths] of [[red.commit,gold.commit,[...tests]],
+      [gold.commit,revision,[...tests,'tools/assembly/verify.mjs']]]) {
+    requireThat(!git('log','-1','--format=%H',from+'..'+to,'--',...paths),'invalid lineage review');
+  }
   const counts = gold.checks.map(item=>JSON.parse(item.stdout).passed);
   const total = 376 + counts[0] + counts[1] + counts[2];
   const result = JSON.parse(check.stdout);
@@ -101,7 +107,7 @@ function verifyAcceptance(files,tip) {
 
 function checkEdges(tip) {
   requireThat(parents(lineagePlan) === main && parents(lineage) === lineagePlan,'wrong lineage plan');
-  const spec = id=>git('show',id+':'+ward);
+  const spec = id=>execFileSync('git',['--no-replace-objects','show',id+':'+ward],{encoding:'utf8'});
   const fixed = text=>text.replace(/^review_round: [1-9]\d*\n/m,'').replace(/^status: .*$/m,'').replace(/^completed: .*$/m,'');
   const original = fixed(spec(lineage));
   let current = lineage;
@@ -129,7 +135,8 @@ function checkEdges(tip) {
       const valid = file === ward && type === 'M' && (status !== phase || retry) ||
         tests.has(file) && status === 'red' && (added || type === 'M') ||
         file === 'tools/assembly/verify.mjs' && status === 'gold' && type === 'M' ||
-        runRecord(file) && added && phase !== 'complete' ||
+        runRecord(file) && added && phase !== 'complete' &&
+          (file.includes('.red.json') ? phase !== 'planned' : phase === 'gold') ||
         admin.has(file) && status === 'complete' && (added || type === 'M') ||
         (file === report || file === receipt) && added && id === tip && phase === 'complete';
       requireThat(valid,'unauthorized historical change: '+file);
@@ -155,6 +162,11 @@ function history(head,files,ancestors) {
     treeOf(assembly) === acceptedTree,'unrecognized assembly merge');
   if (head === main) return;
 
+  // A report-only acceptance commit is a valid second parent, but a prior
+  // delivery merge is not. Known fixture limitation: the negative test using
+  // f.head as an unaccepted tip fails on the acceptance commit itself (15/16
+  // in a disposable simulation), though it passes on the integration and
+  // delivery revisions. A stable unaccepted fixture needs a revised Red.
   // Only the final delivery may introduce a second parent. Check the
   // correction side separately, including every intermediate commit.
   const [destination,second,...others] = parents(head).split(' ');
@@ -209,8 +221,6 @@ function verifyEpic(files,slug,accepted,revision,count,anchor=source) {
   for (const [file,bytes] of files) {
     if (!file.startsWith(dir) || !/\.(approval|receipt)\.json$/.test(file)) continue;
     const name = file.slice(dir.length).replace(/\.(approval|receipt)\.json$/,'');
-    requireThat(bytes.equals(execFileSync('git',['--no-replace-objects','show',accepted+':'+file])),
-      'invalid receipt: '+file);
     const receipt = JSON.parse(bytes);
     const evidence = files.get(dir+name);
     const data = JSON.parse(evidence);
@@ -234,6 +244,8 @@ function verifyEpic(files,slug,accepted,revision,count,anchor=source) {
       if (name.endsWith('.invalidated.json'))
         requireThat(data.author === actor && data.red === hash(original),'wrong invalidation: '+file);
     }
+    requireThat(bytes.equals(execFileSync('git',['--no-replace-objects','show',accepted+':'+file])),
+      'invalid receipt: '+file);
     seen++;
   }
   requireThat(seen === count,'wrong receipt count for '+slug);
