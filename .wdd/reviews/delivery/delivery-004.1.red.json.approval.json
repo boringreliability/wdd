@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "opus",
+  "note": "Red-beviset er meningsfuldt og relevant for Gold-afvisningen i runde 0. Test-checket giver exit 1 med 2 beståede, 2 fejlede og 0 oversprungne, og begge fejl er knyttet til RED_DELIVERY_RECOVERY. (1) 'verified merge lost on main' fejler, fordi deliver() kun validerer state.actual, når det tidligere grant.target er lig det nye. En correction mod epic efterlader derfor phase='verified' i stedet for en persisteret 'blocked' med berørt commit, årsag og recovery. Det svarer til indsigelse 3. (2) 'interrupted unmerged intent' fejler, fordi resume kaster 'pending source changed', selv om den nye source er accepteret på ny. Det svarer til deadlocken i indsigelse 2. Testen genkaster andre fejl, så markøren ikke dækker over en urelateret fejl. De to beståede tests viser, at implementeringen var til stede under kørslen, og at fejlene dermed er adfærdsfejl og ikke manglende moduler. Implementeringen ser uændret ud: linjehenvisningerne i den tidligere afvisning passer med delivery.ts og delivery-state.ts i diffen, og hverken recover() eller andre rettelser er tilføjet. Negative-testene specificerer desuden de øvrige mangler: ejer-styret recovery med kontrol af actor, attempt og revision, persisteret blokering ved ukendt historik samt forkert træ og forkerte forældre, genoptagelse fra 'merged', crash under recheck, efterfølgende leveringer og fravær af en hemmelig canary-værdi i journal og status. Ændringerne holder sig til planens filer, og testene bruger lokale repositories uden live merges. Forbehold til Gold: negative, smoke og regression er ikke kørt i denne pakke og skal dokumenteres med reelle resultater. Det gælder især recover() og de nye hook-stadier 'merged' og 'recheck'.",
+  "commit": "911cace7c3f14b4f9f5aa16d8b914a5315d807f4",
+  "evidence": "324e7997c4f406e7e0114350f181fc899ca8310c55c32b7e469f7fcc9f9c8d1b",
+  "subject": "delivery-004.1.red.json",
+  "time": "2026-12-28T16:21:52.897Z"
+}

@@ -1,0 +1,61 @@
+{
+  "id": "delivery-001",
+  "phase": "gold",
+  "round": 0,
+  "commit": "75949e7303121ede3c322e2db359cd4610d17813",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T13:32:49.030Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":11,\"failed\":0,\"skipped\":0,\"detail\":\"test 11 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "negative",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "negative",
+        "delivery-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":12,\"failed\":0,\"skipped\":0,\"detail\":\"negative 12 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "smoke",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "smoke",
+        "delivery-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":2,\"failed\":0,\"skipped\":0,\"detail\":\"smoke 2 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "regression",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "regression",
+        "delivery-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":266,\"failed\":0,\"skipped\":0,\"detail\":\"regression 266 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ],
+  "red": "65495afe52fa578e22ff6d30f69c765e5e0115ee7feeb1d4081299e8f0a4e5d1"
+}

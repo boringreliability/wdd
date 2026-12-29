@@ -1,0 +1,23 @@
+{
+  "id": "assembly",
+  "phase": "integration",
+  "round": 0,
+  "commit": "daa87dcb81302526f3e86d6ae31ff738f2fd0027",
+  "mandate": "f92c16bb852a41329bfd473e40633d8ebfdcb753cce00f128892acb0fea519be",
+  "time": "2026-12-28T21:28:18.840Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "integration",
+      "argv": [
+        "node",
+        ".wdd/assembly-check.mjs",
+        "integration"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":376,\"failed\":0,\"skipped\":0,\"detail\":\"integration 376 tests head=daa87dcb81302526f3e86d6ae31ff738f2fd0027 tree=fc3a5c4f209d970c707c17f2e7721cec5b312529 source=a4ee375c8dcd49b6ad1b89917c7b8441097acb53 receipts=29+4\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ]
+}

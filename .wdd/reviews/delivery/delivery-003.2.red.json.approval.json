@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "opus",
+  "note": "Red for runde 2 er gyldig. De to nye tests, 'clean destination edits must reintegrate' for henholdsvis correction mod epic og levering mod main, rammer direkte de udestående indsigelser fra runde 1: (a) ikke-konfliktende epic-opdateringer i en anden ward-fil (sibling), .wdd/wards/demo, .wdd/reviews/demo og .wdd/epics/demo.md, (b) opdateret .wdd/config.json på main og (c) et rent 3-vejs-merge af ikke-overlappende linjer i den delte fil shared. Evidensen viser exit 1 med 3 beståede, 2 fejlede og 0 skipped, og netop de to nye tests fejler med RED_DELIVERY_INTEGRATION. Fejlene er meningsfulde: hver test gennemfører først en gyldig prepare(), beregner det forventede træ uafhængigt med git merge-tree og omsætter kun fejlen 'accepted delivery changed' til RED-assertionen, mens andre fejl kastes videre. De skyldes derfor den påviste adfærd og ikke setup eller manglende import. Implementeringen i diffen har fortsat den afviste sammenligning af source og tree over alle ward-stier, delivered og epic-metadata, hvilket stemmer med en uændret implementering, og de tre tidligere tests i filen består stadig. Testene er ikke vakuøse: de kræver nyt target og tree, uændret accepted, en ny isoleret kørsel (runs 'xx'), korrekt flettet indhold fra begge sider og fortsat afvisning, når target-politikken ændres til manual. De viste ændringer ligger inden for de tildelte filer og tests. Ved Gold skal rettelsen dokumenteres med grøn test, negative, smoke og regression, og reelle konflikter samt source drift skal fortsat kræve fornyet accept.",
+  "commit": "4445ca95643b1484831a6d0209e6aea80a7f9dd7",
+  "evidence": "65dea81c491f21f82235ab09828fef4c81a7d1ff8e888b8af52666c45aac5f06",
+  "subject": "delivery-003.2.red.json",
+  "time": "2026-12-28T15:58:38.568Z"
+}

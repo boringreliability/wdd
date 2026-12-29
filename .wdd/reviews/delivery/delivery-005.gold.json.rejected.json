@@ -1,0 +1,12 @@
+{
+  "reviewer": "carbon",
+  "commit": "68d8b946a27682e6c9bb9117544195b72d865882",
+  "evidence": "d8b347fa4039798efc8921f0acfbe2da35f57138b00c473c97d9a171f2301c1c",
+  "time": "2026-12-28T17:17:21.751Z",
+  "reason": "Afvist ved Gold på grund af implementeringsfejl i CLI-tilstandshåndteringen samt manglende end-to-end-testdækning og evidens for påkrævede scenarier: (1) I src/commands/delivery-cli.ts returnerer summary(state) kun tidligt ved !state || state.phase === 'idle'. Når journalen står i phase 'verified' efter en gennemført levering (f.eks. en correction-levering), læser 'wdd delivery plan <epic> <pr>' den gamle state og fletter summary(state) ind før fields, så id, epic, pr, actual, post, recovered, action og mandate fra den forrige levering lækker ind i JSON-svaret for den nye plan. Tilsvarende genindlæser catch-blokken status(root) ved enhver efterfølgende fejl (afvist plan/run, re-init eller ugyldige argumenter/flag) og udsteder et selvmodsigende JSON-svar med ok:false men phase:'verified', den gamle actual-commit og next:'retain the verified merge and plan the next delivery' (hvilket skjules i src/delivery-cli-negative.test.ts linje 41, fordi client() kun tjekker at phase er truthy). (2) Ved ikke-kastende ok:false-resultater udelades reason helt: både ved 'delivery status' i phase 'intent'/'merged' og på linje 79 ('return reply(state.phase===\"verified\")'), når recheck gendanner en afventende intent, recover afslutter mens et andet forsøg er suspenderet, eller en blokering returneres; desuden valideres actor ikke ved 'recover ... --as <owner>'. (3) Specifikationen kræver end-to-end-tests via den byggede CLI for både 'correction integration, final acceptance' og 'recovery' med kontrol af, at oprindelige commits og evidens forbliver tilgængelige, men src/delivery-cli-smoke.test.ts stopper efter correction-merge til epic uden efterfølgende integration, endelig ejeraccept og levering af den samlede epic til main (med bevarede tidligere rapporter/commits), og der findes ingen positiv CLI-test af ejer-styret 'wdd delivery recover' (recorded og/eller signed på et repareret to-forældre-commit).",
+  "categories": [
+    "implementation_defect",
+    "insufficient_coverage",
+    "insufficient_evidence"
+  ]
+}

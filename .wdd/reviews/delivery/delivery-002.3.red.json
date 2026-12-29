@@ -1,0 +1,110 @@
+{
+  "id": "delivery-002",
+  "phase": "red",
+  "round": 3,
+  "commit": "afe6db51ba02da1c5bf519d7ceab2748c173bafd",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T15:03:30.030Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-002"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":2,\"failed\":2,\"skipped\":0,\"detail\":\"RED_DELIVERY_ACCEPTANCE a new mandate must not hide a prior receipt deletion, same epic can re-integrate allowed progress without overwriting its first acceptance\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\na new mandate must not hide a prior receipt deletion Missing expected exception: RED_DELIVERY_ACCEPTANCE prior approval erased\nsame epic can re-integrate allowed progress without overwriting its first acceptance RED_DELIVERY_ACCEPTANCE fresh integration blocked on unchanged approved code\n"
+    }
+  ],
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "red",
+        "commit": "5fd69d1d68452f45469ccec26ba2be7547c27b7e",
+        "reviewer": "opus",
+        "reason": "De to RED_DELIVERY_ACCEPTANCE-assertions er reelle og fejler på den manglende adfærd (binding af tree/grant i integrationsrapporten og afvisning af ugyldigt target), og scope er overholdt. Men testene dækker ikke flere eksplicitte og sikkerhedskritiske krav i specen: (1) Manglende binding: ingen test bruger et mandat uden delivery og viser, at verifyDelivery afviser det. Kun config={} afprøves, selv om fixture allerede har en delivery-parameter. (2) Legacy-evidens: ingen test viser, at ældre evidens uden binding fortsat kan verificeres historisk uden at give merge-autoritet. (3) Ny accept må ikke slette den gamle: der testes kun, at en gentaget accept på samme commit afvises. Forløbet med ændret leverance, frisk integration, ny ejerbeslutning og bevaret tidligere rapport og kvittering mangler. Assertion med git show på det gamle commit beviser det ikke, da commit-objektet er uforanderligt uanset implementeringen. (4) Signed mode: kun den positive smoke-test dækker signed. Redigeret rapport eller signatur og blandede modes afprøves kun fra recorded mode. (5) Mutationsløkken bruger assert.throws uden fejlmønster og uden positiv kontrol. Fra anden iteration er HEAD detached, mens epic stadig peger på første mutations commit, så en implementering, der kontrollerer source-branchen, kan kaste af den grund. Sletning, rename, executable bit, symlink samt ændret rapport og kvittering kan dermed bestå uden at være kontrolleret. Tilføj en kontrol, hvor det umuterede baseline-commit godkendes under samme branch-tilstand, og nulstil epic for hver mutation eller match på den specifikke fejlårsag. (6) Historikudskiftning, fx et amended eller genskabt integrationscommit med samme tree, er ikke testet; kun ændring efterfulgt af revert er dækket.",
+        "categories": [
+          "insufficient_coverage"
+        ],
+        "digest": "6a9836ff9d2d10779d1c23b4c848faac3b7da1d32441be16badba33ee69065ab"
+      },
+      {
+        "round": 1,
+        "phase": "gold",
+        "commit": "3b092250b14eecc6a8459f6824f1d734f1388e0f",
+        "reviewer": "carbon",
+        "reason": "Scope, check-evidens og hovedparten af indvendingerne fra Red runde 0 (manglende delivery-binding, historisk verifikation af legacy-evidens uden merge-autoritet, signed negative tests, positiv detached-HEAD-kontrol og historikudskiftning med identisk tree) er løst, men der udestår en kritisk implementeringsfejl omkring uforanderlig evidens samt huller i den negative testdækning: (1) Sletning eller omskrivning af tidligere accept i branch-historikken opdages ikke (`implementation_defect`): `verifyDelivery` i `src/commands/delivery-acceptance.ts` inspicerer kun `git diff-tree` for selve accept-committet (`integration..head`), mens `reviewedIntegration` kun validerer det angivne epic fra dets eget `mandate.json` (`m.base..integration`). Hvis et commit efter en tidligere accept (`first`) sletter eller ændrer tidligere committet evidens/kvitteringer under `.wdd/reviews/` (fx fjerner `.wdd/reviews/demo/` eller redigerer tidligere rapport/kvittering, før der oprettes nyt mandat, frisk integration og ny accept på enten `second` eller et genstartet `demo`), er `first` fortsat ancestor til `head`, men `verifyDelivery` godkender alligevel `head`, selv om den tidligere accept er slettet. `verifyDelivery` skal håndhæve på tværs af historikken frem til `head`, at tidligere committede kvitteringer (`.approval.json`/`.sig`) og accepterede rapporter ikke i noget efterfølgende commit er slettet, omdøbt, mode-ændret eller ændret. Derudover låser `delivery-acceptance.ts` rapporten til én fast sti `.wdd/reviews/<epic>/<epic>.integration.json` med krav om status `A`, så en ændret leverance på samme epic ikke kan få frisk integration og ny ejerbeslutning med bevaret tidligere rapport og kvittering (og `review.ts` må aldrig overskrive en allerede accepteret rapport). (2) Manglende negativ test for at ny accept ikke kan slette den gamle samt ucommittet mixed-mode i recorded mode (`insufficient_coverage`): Testen `a revised delivery requires new integration and acceptance, preserving the first` i `src/delivery-acceptance-negative.test.ts` kører blot et nyt epic `second` i `.wdd/reviews/second/` og konstaterer, at `.wdd/reviews/demo/` stadig ligger urørt; den afprøver aldrig, at et forsøg på at slette eller ændre den første rapport/kvittering under en ny leverance og ny accept faktisk afvises af `verifyDelivery` (spec: `Prove a new acceptance cannot erase the old one`). Desuden skrives `report + '.sig'` i første test i `src/delivery-acceptance-negative.test.ts` kun som en ucommittet fil og tjekkes med et nøgent `assert.throws(check)` uden fejlmønster, så kaldet stopper allerede ved `dirty delivery` før `mixed receipt modes` / `unexpected acceptance delta` testes for committet recorded mode. Tilføj fejlmønstre i test 1 og en committet `.sig`-mutation i recorded mode.",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "064fee462148b5305db1d582257ed18fa29314e8f962c52245c84b5a8558c5d2"
+      }
+    ]
+  },
+  "corrections": [
+    {
+      "event": {
+        "type": "red_invalidated",
+        "id": "delivery-002",
+        "round": 2,
+        "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+        "commit": "6ee169689fa50066de5b6867a9869dec13b85477",
+        "history": {
+          "delivery-002.1.gold.json": "c01f3e2685f2ac06ae6265b3e9cc78dddd701c44693a543e6f16fd9751505a81",
+          "delivery-002.1.gold.json.rejected.json": "064fee462148b5305db1d582257ed18fa29314e8f962c52245c84b5a8558c5d2",
+          "delivery-002.1.gold.json.rejected.json.receipt.json": "a1fa129ecd0990340206d3a86d12d61fc6ca8fbb4180e31cff883d3a4bac3a03",
+          "delivery-002.1.red.json": "e8878593fe782fc9f715a3acb4622450a2d024346051f34bd105377cdd7c0a52",
+          "delivery-002.1.red.json.approval.json": "59f3640a0e7a1dcef5c267dff5393e9de6ea53d1c5f155993b6ee57632e06fec",
+          "delivery-002.1.red.json.rejection.json": "301680e15508ca8077604aa7a5509b72108c13f689751eef01e36dc692ce64b1",
+          "delivery-002.red.json": "59ea6341734e30418d658a92117e7b7d06c2ce59e7a7afa24631e11cd162e288",
+          "delivery-002.red.json.rejected.json": "6a9836ff9d2d10779d1c23b4c848faac3b7da1d32441be16badba33ee69065ab",
+          "delivery-002.red.json.rejected.json.receipt.json": "692c375f66c404c76ed97161443e3a91c6893d93b0c37a6a093cd16ef2c3341a",
+          "delivery-002.red.json.rejection.json": "6854b7e057b41fe5820869ed8540ccbe266b9c003edc49ca532bcd145f215372"
+        },
+        "author": "codex",
+        "red": "6e57a45ceadb106176f1ca657051b72d456ba8bccce4dd7c1532d76eade86205",
+        "approval": "adfe07c3854e13d8d50e22cafdc87ade9e45e3aa29cb70ba5d436d4340da790b",
+        "check": "negative",
+        "test": "src/delivery-acceptance-negative.test.ts",
+        "caseName": "mode, rename and edit in separate commits remain violations even after restore",
+        "diagnosis": "Delegated review: use signed owner credentials",
+        "expected": "RED_DELIVERY_ACCEPTANCE restored signed evidence mutation was accepted",
+        "reason": "The signed fixture uses recorded owner credentials in second(), preventing the historical mutation assertion from running.",
+        "before": {
+          "name": "negative",
+          "argv": [
+            "node",
+            ".wdd/delivery-check.mjs",
+            "negative",
+            "delivery-002"
+          ],
+          "exit": 1,
+          "stdout": "{\"passed\":6,\"failed\":1,\"skipped\":0,\"detail\":\"negative 7 tests\"}\n",
+          "stderr": "\nadded 9 packages in 994ms\nnpm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   esbuild@0.27.4 (postinstall: node install.js)\nnpm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nmode, rename and edit in separate commits remain violations even after restore Delegated review: use signed owner credentials\n"
+        }
+      },
+      "digest": "c723dceccb4fd803e29d1ba6d3d6f76cd4cbc1ed05d36a0f4a62c277aa48e1b8",
+      "receipt": "e301f6990c0f6c25fe06ef506fd6a27fe2508b1ba49d7e8b3c4cca6dbbb06497",
+      "diff": "diff --git a/src/delivery-acceptance-negative.test.ts b/src/delivery-acceptance-negative.test.ts\nindex ddb2c83..6538738 100644\n--- a/src/delivery-acceptance-negative.test.ts\n+++ b/src/delivery-acceptance-negative.test.ts\n@@ -106,5 +106,7 @@ test(\"mode, rename and edit in separate commits remain violations even after res\n   f.git(\"mv\",report+\".moved\",report);f.put(report,\"{}\");f.commit();\n   f.git(\"restore\",\"--source\",old,\"--staged\",\"--worktree\",\"--\",report);f.commit();\n   const {head}=await second(f);\n-  assert.throws(()=>verifyDelivery(f.root,\"second\",head,config,route),/immutable|historical evidence/);\n+  try { verifyDelivery(f.root,\"second\",head,config,route); }\n+  catch(e) { assert.match(String(e),/immutable|historical evidence/);return; }\n+  assert.fail(\"RED_DELIVERY_ACCEPTANCE restored signed evidence mutation was accepted\");\n });\ndiff --git a/src/delivery-acceptance-test.test.ts b/src/delivery-acceptance-test.test.ts\nindex 6d72b70..5ea61d1 100644\n--- a/src/delivery-acceptance-test.test.ts\n+++ b/src/delivery-acceptance-test.test.ts\n@@ -70,7 +70,7 @@ export async function fixture(t:TestContext, signed=false, delivery:unknown=rout\n     await invoke(\"writer\",\"run\",\"demo\",\"integration\");\n   };\n   const accept=async()=>{await integrate();await owner(\"accept\");return commit();};\n-  return {root,put,read,git,commit,owner,integrate,accept};\n+  return {root,put,read,git,commit,owner,integrate,accept,invoke,signed};\n }\n \n if (process.argv[1]?.endsWith(\"delivery-acceptance-test.test.ts\")) {\n@@ -95,21 +95,24 @@ export async function second(f:Awaited<ReturnType<typeof fixture>>){\n   f.put(\".wdd/epics/second.review.json\",f.read(\".wdd/epics/demo.review.json\").replace(\"demo-001\",\"second-001\"));\n   f.put(\"check.cjs\",f.read(\"check.cjs\").replace(\"existsSync('app')\",\"readFileSync('app','utf8')==='updated'\"));\n   f.commit();\n-  const review=(...args:string[])=>reviewCommand(f.root,args);\n+  const review=(...args:string[])=>f.invoke(\"writer\",...args);\n+  const owner=(action:string)=>f.invoke(\"owner\",action,\"second\",...f.signed?[]:[\"--as\",\"dennis\"]);\n+  const decide=(actor:string,phase:string,note:string)=>f.invoke(actor,...f.signed?\n+    [\"sign\",\"second-001\",phase,note]:[\"record\",\"second-001\",phase,\"--as\",actor,note]);\n   const status=(s:string)=>updateWardStatus(f.root,\"second-001\",s);\n-  await review(\"approve\",\"second\",\"--as\",\"dennis\");\n+  await owner(\"approve\");\n   await status(\"red\"); f.put(\"spec\",\"updated requirement\"); f.commit();\n   await review(\"run\",\"second-001\",\"red\");\n-  await review(\"record\",\"second-001\",\"red\",\"--as\",\"peer\",\"new test\");\n+  await decide(\"peer\",\"red\",\"new test\");\n   await status(\"approved\");await status(\"gold\");f.put(\"app\",\"updated\");f.commit();\n   await review(\"run\",\"second-001\",\"gold\");\n-  await review(\"record\",\"second-001\",\"gold\",\"--as\",\"qa\",\"verified revision\");\n+  await decide(\"qa\",\"gold\",\"verified revision\");\n   await completeWard(f.root,\"second-001\");const revised=f.commit();\n   assert.throws(()=>verifyDelivery(f.root,\"demo\",revised,config,route));\n-  await assert.rejects(review(\"accept\",\"second\",\"--as\",\"dennis\"));\n+  await assert.rejects(owner(\"accept\"));\n   await review(\"run\",\"second\",\"integration\");\n   assert.throws(()=>verifyDelivery(f.root,\"second\",revised,config,route));\n-  await review(\"accept\",\"second\",\"--as\",\"dennis\");\n+  await owner(\"accept\");\n   return {head:f.commit(),revised};\n }\n \n",
+      "after": {
+        "name": "negative",
+        "argv": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "negative",
+          "delivery-002"
+        ],
+        "exit": 1,
+        "stdout": "{\"passed\":6,\"failed\":1,\"skipped\":0,\"detail\":\"negative 7 tests\"}\n",
+        "stderr": "\nadded 9 packages in 1s\nnpm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   esbuild@0.27.4 (postinstall: node install.js)\nnpm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nmode, rename and edit in separate commits remain violations even after restore RED_DELIVERY_ACCEPTANCE restored signed evidence mutation was accepted\n"
+      }
+    }
+  ]
+}

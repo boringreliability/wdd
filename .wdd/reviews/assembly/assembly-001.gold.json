@@ -1,0 +1,61 @@
+{
+  "id": "assembly-001",
+  "phase": "gold",
+  "round": 0,
+  "commit": "cf13ee32e79312ee807220495150670a06ed87d7",
+  "mandate": "f92c16bb852a41329bfd473e40633d8ebfdcb753cce00f128892acb0fea519be",
+  "time": "2026-12-28T21:10:09.000Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/assembly-check.mjs",
+        "test",
+        "assembly-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":2,\"failed\":0,\"skipped\":0,\"detail\":\"test 2 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "negative",
+      "argv": [
+        "node",
+        ".wdd/assembly-check.mjs",
+        "negative",
+        "assembly-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":16,\"failed\":0,\"skipped\":0,\"detail\":\"negative 16 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "smoke",
+      "argv": [
+        "node",
+        ".wdd/assembly-check.mjs",
+        "smoke",
+        "assembly-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":1,\"failed\":0,\"skipped\":0,\"detail\":\"smoke 1 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "regression",
+      "argv": [
+        "node",
+        ".wdd/assembly-check.mjs",
+        "regression",
+        "assembly-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":369,\"failed\":0,\"skipped\":0,\"detail\":\"regression 369 tests head=cf13ee32e79312ee807220495150670a06ed87d7 tree=e7a164d3b0fa407d7293eeea6e75da086c0c4ce6 source=a4ee375c8dcd49b6ad1b89917c7b8441097acb53 receipts=29+4\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ],
+  "red": "089c249e3a1e9c6b4bbf83d8d7ec3eede6e22944c941c9e0e3e28d2693ef712e"
+}

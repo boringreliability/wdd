@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "carbon",
+  "note": "Godkendt i Gold. Implementeringen i src/commands/delivery-state.ts og src/commands/delivery.ts opfylder specifikationen for delivery-004 og adresserer alle tidligere indvendinger fra runde 0-2: (1) Journalen persisteres atomart og crash-sikkert uden for produkttræet via fælles git-common-dir SQLite (EXCLUSIVE-lås og synchronous=FULL) kombineret med fsyncet refs/wdd/delivery, serialiserer forsøg på tværs af processer og worktrees, afviser distribuerede remotes/ikke-lokale providers og blokerer sikkert ved manglende, korrupt eller tilbagerullet tilstand uden at lække hemmeligheder. (2) Intent persisteres før ref-opdatering, og reconcile() matcher nu udelukkende indflettede forældre (slice(2)) langs first-parent-historik, så eksterne fast-forwards og reparations-merges ikke forveksles med oprindelige merges. (3) Ejer-styret recover() håndterer nu også intent->blocked uden historieomskrivning, validerer fuld forsøgsidentitet via same(input,state) inkl. epic, bevarer oprindelig policy-autoritet (authority) på tværs af korrupte mellemtræer ved efterfølgende recheck, verificerer ejerbeslutning (recorded og signed mode), isoleret accept på ny efterkommer-revision, forældre/træ, beskyttet historisk evidens i .wdd/reviews/** samt post-merge integration på selve reparations-committet. (4) Projekt-dækkende blokering og first-parent-forpligtelser for alle tidligere verificerede leveringer håndhæves på tværs af targets og epics (inkl. bevarelse af suspenderede forsøg). Scope overholder review-planen præcist, og test-, negative-, smoke- og regressionssuiterne (7, 14, 2 og 319 tests, 0 fejlede/skippede) dokumenterer reelle fejlindsprøjtninger og sikker genoptagelse.",
+  "commit": "ad86eda30ceb46be5a0b9920c079af5b0bbf3498",
+  "evidence": "66393536c1fc75f1c4ab065f2f2350d39d09903318ca566513b5b589c528bdc1",
+  "subject": "delivery-004.3.gold.json",
+  "time": "2026-12-28T17:04:47.563Z"
+}

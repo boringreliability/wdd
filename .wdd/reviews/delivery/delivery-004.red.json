@@ -1,0 +1,24 @@
+{
+  "id": "delivery-004",
+  "phase": "red",
+  "round": 0,
+  "commit": "e31659f2b6be6f3798d6657df1dba7f8cfdc0c98",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T16:07:21.879Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-004"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":0,\"failed\":2,\"skipped\":0,\"detail\":\"RED_DELIVERY_RECOVERY lost reply after real ref transaction must leave durable intent and resume once, actual merged commit must be retested after submission\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nlost reply after real ref transaction must leave durable intent and resume once RED_DELIVERY_RECOVERY missing journal after committed merge\nactual merged commit must be retested after submission RED_DELIVERY_RECOVERY missing post-merge integration\n\n'x' !== 'xx'\n\n"
+    }
+  ]
+}

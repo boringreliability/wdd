@@ -21,7 +21,18 @@ Only after approval, advance to approved and gold, implement and commit.
 Repeat collection and review for gold with a different reviewer. Never
 approve your own work, impersonate another role or override a rejection.
 Run `wdd complete <id> --parallel` after verification. Leave epic approval
-and acceptance to the owner. Escalate scope changes or missing evidence.
+and acceptance to the owner. Repair ordinary failures and collect missing
+evidence autonomously within the mandate. Follow reviewer classifications.
+Escalate scope changes, architectural decisions and stalled correction loops.
+
+Check wdd delivery status. Manual is the default. Under after_acceptance
+only use the approved route through wdd delivery plan and wdd delivery run.
+Integrate reviewed corrections only into their epic. Require the owner's
+acceptance for the combined release. Recheck a moved target and require
+fresh acceptance for a changed release. On interruption inspect status
+before resume. A failed post-check blocks all deliveries. Diagnose before
+recheck. Reserve recover for the owner. Never bypass blocked providers,
+rewrite history or roll back without separate authorization.
 
 ## Default human review
 

@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "opus",
+  "note": "Red-evidensen er gyldig: check 'test' fejler med exit 1, 0 bestået, 2 fejlet og 0 skipped, og detaljen bærer markøren RED_DELIVERY_CLI. Begge fejl er adfærdsassertions mod den byggede dist/cli.js, ikke import- eller kompileringsfejl: 'delivery status' skal give exit 0 og policy/phase 'manual' uden at ændre refs eller working tree, og 'delivery plan' skal give exit 0 med korrekt source, target og merge-tree uden at ændre refs. Assertions efter markøren er konkrete: target-flytning, parents, tree og antal check-kørsler. De negative tests og smoke-tests dækker specifikationens øvrige scenarier: manuel og ugyldig policy, force-flag, afvist selvgodkendelse, afbrudt ref-transaktion med resume, vedvarende post-check-blokering med eksplicit recheck, ingen kald til gh, agy, claude eller codex, signed og recorded after_acceptance med bevarede kvitteringer og commits samt en correction, der kun flytter epic-ref. Diffen rører kun de tre tildelte testfiler, og ingen implementation er ændret. Ved Gold kræves reel evidens for negative, smoke og regression, da pakken kun viser kørsel af 'test'. Gold bør også vise, at en gyldig ejer kan gennemføre 'recover', fordi testene kun dækker afvisning af 'writer', og at dokumentation og adaptere er opdateret konsistent.",
+  "commit": "c986560eb10396c2208680e168934e3bba100110",
+  "evidence": "4d6d5ceadc3bb1f703f046a652433b20ac74e1ef788f1290913912ecd7ebd295",
+  "subject": "delivery-005.red.json",
+  "time": "2026-12-28T17:06:18.853Z"
+}

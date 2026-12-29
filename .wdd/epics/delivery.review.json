@@ -1,0 +1,251 @@
+{
+  "approval": {
+    "mode": "recorded",
+    "owner": "dennis",
+    "reviewers": {
+      "opus": [
+        "node",
+        ".wdd/delivery-review.mjs",
+        "opus"
+      ],
+      "carbon": [
+        "node",
+        ".wdd/delivery-review.mjs",
+        "carbon"
+      ]
+    }
+  },
+  "integration": [
+    "node",
+    ".wdd/delivery-check.mjs",
+    "integration"
+  ],
+  "wards": {
+    "delivery-001": {
+      "author": "codex",
+      "red": "opus",
+      "gold": "carbon",
+      "files": [
+        "src/commands/delivery-policy.ts",
+        "src/commands/validate.ts"
+      ],
+      "tests": [
+        "src/delivery-policy-test.test.ts",
+        "src/delivery-policy-negative.test.ts",
+        "src/delivery-policy-smoke.test.ts"
+      ],
+      "failure": "RED_DELIVERY_POLICY",
+      "checks": {
+        "test": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "test",
+          "delivery-001"
+        ],
+        "negative": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "negative",
+          "delivery-001"
+        ],
+        "smoke": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "smoke",
+          "delivery-001"
+        ],
+        "regression": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "regression",
+          "delivery-001"
+        ]
+      },
+      "retry": {
+        "coverageTarget": "base"
+      }
+    },
+    "delivery-002": {
+      "author": "codex",
+      "red": "opus",
+      "gold": "carbon",
+      "files": [
+        "src/commands/delivery-acceptance.ts",
+        "src/commands/review.ts"
+      ],
+      "tests": [
+        "src/delivery-acceptance-test.test.ts",
+        "src/delivery-acceptance-negative.test.ts",
+        "src/delivery-acceptance-smoke.test.ts"
+      ],
+      "failure": "RED_DELIVERY_ACCEPTANCE",
+      "checks": {
+        "test": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "test",
+          "delivery-002"
+        ],
+        "negative": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "negative",
+          "delivery-002"
+        ],
+        "smoke": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "smoke",
+          "delivery-002"
+        ],
+        "regression": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "regression",
+          "delivery-002"
+        ]
+      },
+      "retry": {
+        "coverageTarget": "base"
+      }
+    },
+    "delivery-003": {
+      "author": "codex",
+      "red": "opus",
+      "gold": "carbon",
+      "files": [
+        "src/commands/delivery-integration.ts",
+        "src/commands/delivery-github.ts"
+      ],
+      "tests": [
+        "src/delivery-integration-test.test.ts",
+        "src/delivery-integration-negative.test.ts",
+        "src/delivery-integration-smoke.test.ts"
+      ],
+      "failure": "RED_DELIVERY_INTEGRATION",
+      "checks": {
+        "test": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "test",
+          "delivery-003"
+        ],
+        "negative": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "negative",
+          "delivery-003"
+        ],
+        "smoke": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "smoke",
+          "delivery-003"
+        ],
+        "regression": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "regression",
+          "delivery-003"
+        ]
+      },
+      "retry": {
+        "coverageTarget": "base"
+      }
+    },
+    "delivery-004": {
+      "author": "codex",
+      "red": "opus",
+      "gold": "carbon",
+      "files": [
+        "src/commands/delivery-state.ts",
+        "src/commands/delivery.ts"
+      ],
+      "tests": [
+        "src/delivery-recovery-test.test.ts",
+        "src/delivery-recovery-negative.test.ts",
+        "src/delivery-recovery-smoke.test.ts"
+      ],
+      "failure": "RED_DELIVERY_RECOVERY",
+      "checks": {
+        "test": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "test",
+          "delivery-004"
+        ],
+        "negative": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "negative",
+          "delivery-004"
+        ],
+        "smoke": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "smoke",
+          "delivery-004"
+        ],
+        "regression": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "regression",
+          "delivery-004"
+        ]
+      },
+      "retry": {
+        "coverageTarget": "base"
+      }
+    },
+    "delivery-005": {
+      "author": "codex",
+      "red": "opus",
+      "gold": "carbon",
+      "files": [
+        "src/cli.ts",
+        "src/commands/delivery-cli.ts",
+        "README.md",
+        "DELEGATED-REVIEW.md",
+        "WDD-FRAMEWORK-SPEC.md",
+        "src/templates/adapter-content.ts",
+        ".claude/skills/wdd/SKILL.md",
+        ".claude/skills/ward/SKILL.md"
+      ],
+      "tests": [
+        "src/delivery-cli-test.test.ts",
+        "src/delivery-cli-negative.test.ts",
+        "src/delivery-cli-smoke.test.ts"
+      ],
+      "failure": "RED_DELIVERY_CLI",
+      "checks": {
+        "test": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "test",
+          "delivery-005"
+        ],
+        "negative": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "negative",
+          "delivery-005"
+        ],
+        "smoke": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "smoke",
+          "delivery-005"
+        ],
+        "regression": [
+          "node",
+          ".wdd/delivery-check.mjs",
+          "regression",
+          "delivery-005"
+        ]
+      },
+      "retry": {
+        "coverageTarget": "base"
+      }
+    }
+  }
+}

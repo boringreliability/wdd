@@ -1,3 +1,4 @@
+import { authorizeDelivery, type DeliveryGrant } from "./delivery-policy.js";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -20,12 +21,14 @@ type Plan = {
   checks: Record<string, string[]>;
 };
 type Policy = {
+  delivery?: DeliveryGrant;
   approval?: { mode: "recorded"; owner: string; reviewers?: Record<string, string[]> };
   integration: string[];
   wards: Record<string, Plan>;
 };
 type Phase = "red" | "gold" | "integration";
 type Run = {
+  delivery?: { grant: DeliveryGrant; tree: string };
   id: string;
   phase: Phase;
   round: number;
@@ -190,6 +193,17 @@ function wardSpec(source: string) {
   return JSON.stringify([frontmatter, body]);
 }
 
+// Appending a report gives each new owner decision a distinct signed subject.
+// Old projects and first integrations retain the original filename.
+export function integrationFiles(folder:string, slug:string) {
+  const pattern=new RegExp("^"+slug+"(?:[.]([1-9][0-9]*))?[.]integration[.]json$");
+  const names=fs.existsSync(folder)?fs.readdirSync(folder).filter(n=>pattern.test(n)):[];
+  const base=slug+".integration.json";
+  const ordered=names.map((_,i)=>i?slug+"."+i+".integration.json":base);
+  requireThat(ordered.every(n=>names.includes(n)),"missing integration history");
+  return { latest:ordered.at(-1)??base, next:names.length?slug+"."+names.length+".integration.json":base };
+}
+
 class Review {
   readonly root: string;
   readonly slug: string;
@@ -198,6 +212,7 @@ class Review {
   readonly mandateFile: string;
   readonly trust?: Trust;
   readonly owner?: string;
+  readonly delivery?: DeliveryGrant;
   readonly policyHash: string;
   readonly specs = new Map<string, string>();
 
@@ -209,6 +224,10 @@ class Review {
     this.mandateFile = path.join(this.folder, "mandate.json");
     const prefix = path.join(root, ".wdd", "epics", slug);
     this.policy = json(prefix + ".review.json");
+    if (this.policy.delivery !== undefined) {
+      const project = json(path.join(root, ".wdd", "config.json"));
+      this.delivery = authorizeDelivery(project, project, this.policy.delivery, this.policy.delivery);
+    }
     // A missing approval setting always selects the original signed protocol.
     if (this.policy.approval !== undefined) {
       const a = this.policy.approval;
@@ -426,6 +445,8 @@ class Review {
     return Number(round);
   }
   filename(id: string, phase: Phase, round = this.round(id, phase)) {
+    if (phase==="integration" && this.delivery)
+      return path.join(this.folder,integrationFiles(this.folder,id).latest);
     return path.join(this.folder, id + (round ? "." + round : "") + "." + phase + ".json");
   }
   commands(id: string, phase: Phase) {
@@ -586,9 +607,9 @@ class Review {
     this.check(id, phase, true, answer.reason, reviewer);
     console.log(reviewer + " approved " + phase + ": " + answer.reason);
   }
-  check(id: string, phase: Phase, current: boolean, note?: string, actor?: string, pending = false): Run {
+  check(id: string, phase: Phase, current: boolean, note?: string, actor?: string, pending = false,
+    file = this.filename(id, phase)): Run {
     const m = this.mandate();
-    const file = this.filename(id, phase);
     requireThat(fs.existsSync(file), "missing " + phase + " evidence for " + id);
     const run: Run = json(file);
     requireThat(
@@ -614,6 +635,11 @@ class Review {
     }
     const retry = this.retry(id, phase, run.commit, m.base);
     requireThat(JSON.stringify(retry) === JSON.stringify(run.retry), "changed retry evidence");
+    if (phase === "integration" && this.delivery) {
+      requireThat(run.delivery?.tree === git(this.root, "rev-parse", run.commit + "^{tree}").trim()
+        && JSON.stringify(run.delivery.grant) === JSON.stringify(this.delivery),
+        "invalid delivery binding");
+    }
     if (phase === "integration") this.allComplete(run.commit);
     else {
       const plan = this.policy.wards[id];
@@ -668,21 +694,98 @@ class Review {
       );
     }
   }
+  // Correction reports have no owner receipt. Only a report-only child
+  // commit seals a slot. Check the same chain on append and on delivery.
+  correctionHistory(commit: string) {
+    const dir = path.relative(this.root, this.folder);
+    const prefix = this.slug + ".";
+    const subject = (name: string) => name.startsWith(prefix) && name.includes(".integration.json");
+    const protectedPaths = ["*.integration.json*", "*.sig", "*.approval.json", "*.receipt.json"]
+      .map(pattern => ":(glob)" + dir + "/" + pattern);
+    const history = (...args: string[]) => git(this.root, "log", "--full-history", "--no-renames", ...args);
+    requireThat(!history("--diff-merges=separate", "--diff-filter=DMT", "--format=%H",
+      "--name-only", commit, "--", ...protectedPaths), "immutable correction history changed");
+    requireThat(!git(this.root, "diff", "--cached", "--name-only", commit, "--", dir) &&
+      !git(this.root, "diff", "--name-only", commit, "--", dir),
+      "staged or modified correction evidence");
+
+    const names = git(this.root, "ls-tree", "-z", "--name-only", commit + ":" + dir)
+      .split("\0").filter(subject);
+    const slot = (i: number) => prefix + (i ? i + "." : "") + "integration.json";
+    let previous: string | undefined;
+    for (let i = 0; i < names.length; i++) {
+      const name = slot(i), file = path.join(this.folder, name), relative = dir + "/" + name;
+      requireThat(names.includes(name), "invalid correction history or receipt");
+      const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+      requireThat(stat?.isFile() && !(stat.mode & 0o111) &&
+        git(this.root, "ls-tree", commit, "--", relative).startsWith("100644 blob ") &&
+        fs.readFileSync(file).equals(Buffer.from(git(this.root, "show", commit + ":" + relative))),
+        "missing or edited correction evidence");
+      const report = this.check(this.slug, "integration", false, undefined, undefined, true, file);
+      const child = history("--no-merges", "--diff-filter=A", "--format=%H", commit, "--", relative).trim();
+      requireThat(/^[a-f0-9]+$/.test(child) &&
+        git(this.root, "show", "-s", "--format=%P", child).trim() === report.commit &&
+        git(this.root, "diff-tree", "-r", "--no-renames", "--no-commit-id", "--name-status",
+          "-z", report.commit, child) === "A\0" + relative + "\0", "invalid correction report commit");
+      if (previous) this.ancestor(previous, report.commit);
+      previous = child;
+    }
+    const next = slot(names.length);
+    requireThat(fs.readdirSync(this.folder).filter(subject).every(n => names.includes(n) || n === next),
+      "unexpected correction evidence or receipt");
+    return path.join(this.folder, next);
+  }
+
+  correctionSlot(commit: string) {
+    const file = this.correctionHistory(commit);
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (stat) {
+      requireThat(stat.isFile() && stat.nlink === 1, "invalid pending correction report");
+      const prior: Run = json(file);
+      requireThat(prior.id === this.slug && prior.phase === "integration" && prior.commit === commit &&
+        prior.mandate === digest(read(this.mandateFile)) && prior.checks.length === 1 &&
+        prior.checks[0].name === "integration" &&
+        JSON.stringify(prior.checks[0].argv) === JSON.stringify(this.policy.integration) &&
+        JSON.stringify(prior.delivery?.grant) === JSON.stringify(this.delivery) &&
+        prior.delivery?.tree === git(this.root, "rev-parse", commit + "^{tree}").trim(),
+        "unexpected pending correction report");
+      let failed = false;
+      try { checkResult(prior.checks[0]); } catch { failed = true; }
+      requireThat(failed, "commit successful correction evidence first");
+    }
+    return file;
+  }
+
   run(id: string, phase: Phase) {
     this.clean();
     const m = this.mandate(),
       commit = this.head();
     this.scope(m.base, commit);
-    requireThat(
-      !fs.existsSync(this.approvalPath(this.filename(this.slug, "integration"))),
-      "epic already accepted",
-    );
+    const previous=this.filename(this.slug,"integration");
+    let file=this.filename(id,phase);
+    const correction = phase === "integration" && this.delivery?.action === "correction";
+    if (correction) file = this.correctionSlot(commit);
+    else if(fs.existsSync(this.approvalPath(previous))){
+      requireThat(phase==="integration" && this.delivery?.action==="release","epic already accepted");
+      const prior=this.check(this.slug,"integration",false);
+      requireThat(prior.commit!==commit,"epic already accepted at this revision");
+      for(const saved of [previous,this.approvalPath(previous)]){
+        const relative=path.relative(this.root,saved);
+        requireThat(git(this.root,"show",commit+":"+relative)===read(saved),"commit prior acceptance first");
+      }
+      file=path.join(this.folder,integrationFiles(this.folder,this.slug).next);
+    }
+    if(this.delivery && phase==="integration"){
+      requireThat(!fs.existsSync(file+".sig") && !fs.existsSync(file+".approval.json"),
+        "existing integration receipt");
+      requireThat(!git(this.root,"ls-tree",commit,"--",path.relative(this.root,file)),
+        "cannot overwrite committed evidence");
+    }
     if (phase === "integration") this.allComplete(commit);
     else {
       requireThat(this.state(id).status === phase, "ward must be in " + phase);
       if (phase === "gold") this.check(id, "red", false);
     }
-    const file = this.filename(id, phase);
     requireThat(!fs.existsSync(this.approvalPath(file)), "already approved for this round");
     requireThat(!fs.existsSync(file + ".rejected.json"), "review rejected, start a new Red round");
     const run: Run = {
@@ -697,12 +800,16 @@ class Review {
       checks: [],
     };
     if (phase === "gold") run.red = digest(read(this.filename(id, "red")));
+    if (phase === "integration" && this.delivery) {
+      run.delivery = { grant: this.delivery, tree: git(this.root, "rev-parse", commit + "^{tree}").trim() };
+    }
     run.retry = this.retry(id, phase, commit, m.base);
     for (const [name, argv] of Object.entries(this.commands(id, phase))) {
       const check = executeCheck(this.root, name, argv);
       run.checks.push(check);
       this.clean();
       requireThat(commit === this.head(), "revision changed during review");
+      if (correction) requireThat(this.correctionSlot(commit) === file, "changed correction evidence");
       write(file, run);
       checkResult(check, phase === "red" && !run.retry?.coverage ? this.policy.wards[id].failure : undefined);
     }
@@ -716,6 +823,18 @@ class Review {
     }
     console.log("Inspect the evidence before approval:", file);
   }
+}
+
+// Only the delivery verifier calls this after proving a clean committed snapshot.
+// Corrections need a verified integration and all delegated gates, while the
+// final release also needs the owner's decision on the integration report.
+export function reviewedIntegration(root: string, slug: string) {
+  const review = new Review(root, slug);
+  requireThat(review.delivery, "missing delivery binding");
+  if (review.delivery.action === "correction") review.correctionHistory(review.head());
+  const run = review.check(slug, "integration", false, undefined, undefined,
+    review.delivery.action === "correction");
+  return { run, grant: review.delivery, mode: review.owner ? "recorded" : "signed" } as const;
 }
 
 export async function reviewCommand(root: string, args: string[]) {
@@ -735,6 +854,7 @@ export async function reviewCommand(root: string, args: string[]) {
     const review = new Review(root, id);
     requireThat(review.owner ? phase === "--recorded" && args.length === 3 : args.length === 2,
       review.owner ? "use verify <epic> --recorded for unauthenticated approvals" : "expected signed verification");
+    requireThat(review.delivery?.action !== "correction", "no owner acceptance for correction");
     const accepted = review.check(id, "integration", false);
     review.clean();
     const delta = review.changed(accepted.commit, review.head());
@@ -755,6 +875,7 @@ export async function reviewCommand(root: string, args: string[]) {
     const review = new Review(root, id);
     requireThat(review.owner ? phase === "--as" && note === review.owner && args.length === 4 :
       args.length === 2, review.owner ? "expected --as " + review.owner : "use signed owner credentials");
+    requireThat(action !== "accept" || review.delivery?.action !== "correction", "no owner receipt for correction");
     if (action === "approve") review.approve(note);
     else review.check(id, "integration", true, "Accepted integrated epic", note);
   } else {

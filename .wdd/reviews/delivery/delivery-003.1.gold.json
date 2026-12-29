@@ -1,0 +1,77 @@
+{
+  "id": "delivery-003",
+  "phase": "gold",
+  "round": 1,
+  "commit": "c0f096c0efca0aa9079f2f41deacd58e95d3972c",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T15:43:42.086Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-003"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":3,\"failed\":0,\"skipped\":0,\"detail\":\"test 3 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "negative",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "negative",
+        "delivery-003"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":10,\"failed\":0,\"skipped\":0,\"detail\":\"negative 10 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "smoke",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "smoke",
+        "delivery-003"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":2,\"failed\":0,\"skipped\":0,\"detail\":\"smoke 2 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "regression",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "regression",
+        "delivery-003"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":294,\"failed\":0,\"skipped\":0,\"detail\":\"regression 294 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ],
+  "red": "630793bbde039db054f9ab7b31b463e4252a8f53b150b831eebeaf6394e5b418",
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "gold",
+        "commit": "acd3552a71bba32ac8c38035bb47e60d6b548de8",
+        "reviewer": "carbon",
+        "reason": "Afvist ved Gold på grund af implementeringsfejl og utilstrækkelig testdækning: (1) I src/commands/delivery-integration.ts sammenligner prepare() source direkte med merge-træet over hele .wdd og alle epic-stier via git diff --name-only --no-renames source tree -- .wdd ...paths; enhver ikke-konfliktende target-opdatering på main (fx en anden flettet WDD-epic med filer under .wdd/) eller på epic ved en correction får derfor prepare() til fejlagtigt at afvise med krav om fornyet owner-accept i stedet for at genbygge og genteste mod det nye target. (2) I src/commands/delivery-github.ts forespørges pullRequest.reviewRequests slet ikke (så afventende review-anmodninger overses, når reviewDecision allerede er APPROVED), historiske CHANGES_REQUESTED-noder i pullRequest.reviews afvises selv når samme reviewer efterfølgende har godkendt (GitHub omskriver ikke tidligere review-noder til DISMISSED), og kun mergeQueueEntry===null kontrolleres frem for om destinationen kræver en ikke-understøttet mergeQueue før kø-indplacering. (3) Fuld historik (full ancestry) håndhæves ikke mod shallow clones/grafts (fx git rev-parse --is-shallow-repository). (4) Testdækningen mangler helt kørsel af provider='github' gennem refs(), prepare() og coordinateMerge() (inspect() videresender ikke en injicerbar Reader til githubStatus, og testen for blokering uden dual-CAS verificerer kun den fastkodede egenskab githubStatus().atomic===false uden at kalde coordinateMerge()), ligesom paginering af reviews og check-contexts, reelle pending CheckRun/StatusContext-tilstande, forkert baseRefName på GitHub, shallow repos og target-opdateringer med uvedkommende .wdd-filer ikke testes.",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "1e347e152d532760c2c0fbfedbda681787fae3bee597f26de60a49e80c36ad5c"
+      }
+    ]
+  }
+}

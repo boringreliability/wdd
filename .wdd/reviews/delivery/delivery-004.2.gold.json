@@ -1,0 +1,89 @@
+{
+  "id": "delivery-004",
+  "phase": "gold",
+  "round": 2,
+  "commit": "534d44d9a67db968f7016a54b5fa788317cb3293",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T16:39:53.309Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-004"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":6,\"failed\":0,\"skipped\":0,\"detail\":\"test 6 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "negative",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "negative",
+        "delivery-004"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":12,\"failed\":0,\"skipped\":0,\"detail\":\"negative 12 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "smoke",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "smoke",
+        "delivery-004"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":2,\"failed\":0,\"skipped\":0,\"detail\":\"smoke 2 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "regression",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "regression",
+        "delivery-004"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":316,\"failed\":0,\"skipped\":0,\"detail\":\"regression 316 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ],
+  "red": "44229eee359d2c03daa7f46444299ec36e658549bcd8efe6500637c222d3698e",
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "gold",
+        "commit": "d1f496583089703cc25d40a66b9f0d29ef8410c9",
+        "reviewer": "carbon",
+        "reason": "Afvist i Gold på grund af implementeringsfejl i recovery- og blokeringslogikken samt manglende testdækning af krævede fejlscenarier: (1) Manglende ejer-styret recovery ('explicit owner-directed recovery with verified corrected state'): I src/commands/delivery.ts (linje 73-76) kan phase='blocked' kun ophæves via action='recheck' med same(input,state), som genkører post(state,state.actual) mod det uforanderlige commit state.actual. Ved reelle, ikke-transiente post-merge-fejl eller et eksternt merge med afvigende træ/forældre må historikken ikke omskrives, og 'recheck' mod samme state.actual vil fejle permanent uden nogen mekanisme til eksplicit ejer-styret recovery med verificeret korrigeret tilstand. (2) Permanent deadlock når source ændres efter pre-submit-crash: I src/commands/delivery.ts (linje 78-84 og 101) kaster resume 'pending source changed, renew acceptance', hvis source-ref flytter sig mens et bevist umerget forsøg står i phase='intent', men en fornyet accept ændrer grant/accepted og afvises af same(input,state) (linje 12-15, 79) samt linje 101, mens både 'run' og 'recheck' også afvises, hvilket låser journalen permanent. (3) Manglende persistering af projekt-dækkende blokering samt hul for tabt historik på tværs af targets: Når reconcile() fejler ved omskrevet target-historik, ukendt integration eller tvetydig historik, eller når et tidligere verificeret merge mangler i target-historikken (src/commands/delivery.ts linje 19-31, 88-99), kastes fejl uden at persistere phase='blocked' med berørt commit, diagnostik og recovery-sti i journalen. Ydermere returnerer load() i src/commands/delivery-state.ts (linje 27-41) kun det allerseneste state-event, og linje 95-99 validerer kun state.actual hvis state.accepted.grant.target===grant.target; omskrives main efter et verificeret merge, blokeres en correction mod en epic-branch ikke, og når den gennemføres, overskrives seneste state så det tabte merge på main glemmes ved efterfølgende leveringer til main. (4) Utilstrækkelig testdækning: Ingen test i src/delivery-recovery-*.test.ts udfører efterfølgende leveringsforsøg efter en verificeret levering eller efter verificeret recovery ('subsequent delivery attempts' og 'safe resumption after a verified recovery'), hvorfor linje 95-99 aldrig eksekveres. Der mangler desuden tests for ejer-styret recovery, persisteret 'blocked'-tilstand ved omskrevet historik og eksternt merge med forkert træ/forældre/evidens, genoptagelse fra persisteret phase='merged' samt crash under 'recheck', og verifikation af at hemmeligheder ikke lækkes i journal eller logs.",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "ac1b7b2bb6c1f9e6e7134c463ae5c6e0bc914cc1589102cd13d8661e6d41fe93"
+      },
+      {
+        "round": 1,
+        "phase": "gold",
+        "commit": "77fee1e3005582766f2eec93864690a0bdf36eef",
+        "reviewer": "carbon",
+        "reason": "Afvist i Gold på grund af nye og resterende implementeringsfejl i blokerings- og recovery-logikken samt vakuøs/utilstrækkelig testdækning: (1) Permanent deadlock når block() udløses fra phase='intent' samt forkert blok-registrering på tværs af targets (src/commands/delivery.ts linje 61-69, 95-98, 104, 106, 128, 134-135, 180): Når block(state) kaldes mens state.phase==='intent' (ved omskrevet/tvetydig target-historik, fejlet refs(input) eller tabt verificeret historik på et andet target via linje 68), persisteres phase='blocked' med actual=undefined og recovery='restore history and recheck, or request verified owner recovery'. Da linje 96 kræver ensure(action==='recheck' && same(input,state) && state.actual, ...), fejler 'recheck' (samt 'resume' og 'run') permanent selv efter at target-historikken er genskabt — både ved pre-submit-crash og hvis coordinateMerge allerede havde opdateret target-ref før crash i 'submitted'-vinduet (hvor recover() linje 180 desuden falder tilbage til prior=state.target og ikke beskytter et allerede landet state.merge). Forsvinder et tidligere verificeret merge 'lost' på fx main mens et urelateret forsøg på et andet target står i 'intent' eller 'merged', gemmer linje 68 desuden det urelaterede state frem for det berørte commit lost.actual (og ved 'merged' kan blokeringen ophæves via recheck af det andet target uden at genverificere 'lost' gennem post()). (2) Defekter i ejer-styret recover() og autoritetstjek (src/commands/delivery.ts linje 82-83, 183, 186, 192, 196-199): (a) Linje 183 kalder ubetinget checkAcceptance(root,state) på det gamle blokerede forsøg; hvis post() blokerede på checkAcceptance (reason='accepted evidence verification failed', fx efter nøglerotation/-tilbagekaldelse i WDD_REVIEW_TRUST på et allerede merget commit), fejler både recheck og recover() permanent uden mulighed for lovlig recovery uden historieomskrivning. (b) Linje 192 og 198 sammenligner kun protectedPaths (--diff-filter=DMT) mellem target (actual^1, dvs. det uverificerede eksterne commit 'bad') og actual, men ikke mod state.target (og evt. state.actual); har 'bad' slettet eller ændret historiske .wdd/reviews/**-filer fra state.target, godkender recover() permanent tab af historisk evidens. (c) Linje 186 kalder verifyDelivery(root,...) direkte mod root frem for et isoleret detached checkout af source som i checkAcceptance (linje 34-41), og hverken recover(), recheck eller post-merge resume tjekker !git(root,'remote'), hvis en distribueret remote er tilføjet efter initialize(). (3) First-parent-omgåelse i missing() og manglende ancestry-krav ved ændret source under resume (src/commands/delivery.ts linje 46-53, 131): missing(root,history) tjekker kun git merge-base frem for --first-parent-historik som reconcile(), så en omskrevet target-branch der indfletter et tidligere verificeret merge som second-parent (fx med -s ours) ikke blokeres ved efterfølgende deliver(...,'run'). På linje 131 kræves kun plan.accepted.report!==state.accepted.report uden at verificere at plan.source nedstammer fra state.source, hvilket tillader tilbagerulning til en ældre accepteret revision. (4) Vakuøs hemmelighedstest og manglende dækning af recovery-stier (src/delivery-recovery-negative.test.ts linje 72-104, 115, 137-138): Hemmelighedstesten sætter kun en ubrugt miljøvariabel WDD_TEST_SECRET, som koden aldrig tilgår, mens signed-mode recover() med reel privat nøgle i WDD_REVIEW_KEY / WDD_REVIEW_TRUST (linje 153-165) har 0% testdækning. Der mangler desuden tests for faktisk recheck/recovery efter intent->blocked ved ukendt historik (linje 72-79 stopper før genskabelse), recover() efter fejlet checkAcceptance (linje 80-85 rammer kun assertMerge trods testnavnet), samt efterfølgende deliver(...,'run') efter ejer-styret recover().",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "9ba3da7b7ec5cb5ecfb48ce2f9f5fbefdf962fa827693053eb2a514743c1d469"
+      }
+    ]
+  }
+}

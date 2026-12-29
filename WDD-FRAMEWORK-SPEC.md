@@ -44,6 +44,26 @@ recorded decisions on a shared machine. These bind evidence and reviewer
 names to a commit without authenticating the person or model.
 The human transition table below describes the default mode.
 
+#### Project delivery policy
+
+Review mode and merge policy are independent. Omission selects `manual`.
+Only `after_acceptance` enables [guarded delivery](DELEGATED-REVIEW.md#guarded-delivery).
+Invalid configuration or insufficient provider guarantees must deny delivery.
+The owner approves scope and accepts the integrated release. Agents handle
+tests, review retries and ordinary regressions within that scope. Escalate
+mandate changes, architectural choices and stalled correction attempts.
+
+A correction grant permits only its specified correction-to-epic route.
+Release authority binds the integration commit, tree, report, mandate,
+route and matching owner decision. Source edits require fresh approval of
+the changed release. A new destination OID requires fresh integration.
+Only an atomic two-parent merge may proceed. Preserve original commits,
+receipts and review evidence. Record intent before submission in the
+project journal outside the product tree. Reconcile interrupted attempts
+against history. Verify the actual merged commit. Failed post-checks block
+the project until successful recheck or verified owner-directed recovery.
+Automatic rollback requires separate authorization.
+
 ### 1.5 Git Native
 
 Every state change is a file change. Every file change is a git commit. The project history IS the methodology history. `git log --oneline` should read like a Ward completion timeline.

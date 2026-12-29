@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "codex",
+  "note": "The signed fixture uses recorded owner credentials in second(), preventing the historical mutation assertion from running.",
+  "commit": "6ee169689fa50066de5b6867a9869dec13b85477",
+  "evidence": "c723dceccb4fd803e29d1ba6d3d6f76cd4cbc1ed05d36a0f4a62c277aa48e1b8",
+  "subject": "delivery-002.2.red.json.invalidated.json",
+  "time": "2026-12-28T15:03:08.373Z"
+}

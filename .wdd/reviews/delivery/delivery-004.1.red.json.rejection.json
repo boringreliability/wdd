@@ -1,0 +1,5 @@
+{
+  "feedback": "Restore blocked intents via verified reconciliation, check first-parent lineage and protected history, and exercise signed owner recovery after post evidence failure.",
+  "time": "2026-12-28T16:36:06.260Z",
+  "commit": "77fee1e3005582766f2eec93864690a0bdf36eef"
+}

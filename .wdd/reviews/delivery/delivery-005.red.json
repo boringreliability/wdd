@@ -1,0 +1,24 @@
+{
+  "id": "delivery-005",
+  "phase": "red",
+  "round": 0,
+  "commit": "c986560eb10396c2208680e168934e3bba100110",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T17:06:00.830Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-005"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":0,\"failed\":2,\"skipped\":0,\"detail\":\"RED_DELIVERY_CLI built delivery status reports the default manual policy without creating a journal, built plan verifies approved head and refreshes target without changing any refs\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nbuilt delivery status reports the default manual policy without creating a journal RED_DELIVERY_CLI cannot inspect manual status: Unknown command: delivery\nRun \"wdd --help\" for usage.\n\n\n1 !== 0\n\nbuilt plan verifies approved head and refreshes target without changing any refs RED_DELIVERY_CLI accepted plan unavailable: Unknown command: delivery\nRun \"wdd --help\" for usage.\n\n\n1 !== 0\n\n"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "id": "delivery-003",
+  "phase": "gold",
+  "round": 2,
+  "commit": "c9df53600733059ea2bdb58c23a4b5d68e320a69",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T15:59:18.726Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-003"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":5,\"failed\":0,\"skipped\":0,\"detail\":\"test 5 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "negative",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "negative",
+        "delivery-003"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":10,\"failed\":0,\"skipped\":0,\"detail\":\"negative 10 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "smoke",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "smoke",
+        "delivery-003"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":2,\"failed\":0,\"skipped\":0,\"detail\":\"smoke 2 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "regression",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "regression",
+        "delivery-003"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":296,\"failed\":0,\"skipped\":0,\"detail\":\"regression 296 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ],
+  "red": "65dea81c491f21f82235ab09828fef4c81a7d1ff8e888b8af52666c45aac5f06",
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "gold",
+        "commit": "acd3552a71bba32ac8c38035bb47e60d6b548de8",
+        "reviewer": "carbon",
+        "reason": "Afvist ved Gold på grund af implementeringsfejl og utilstrækkelig testdækning: (1) I src/commands/delivery-integration.ts sammenligner prepare() source direkte med merge-træet over hele .wdd og alle epic-stier via git diff --name-only --no-renames source tree -- .wdd ...paths; enhver ikke-konfliktende target-opdatering på main (fx en anden flettet WDD-epic med filer under .wdd/) eller på epic ved en correction får derfor prepare() til fejlagtigt at afvise med krav om fornyet owner-accept i stedet for at genbygge og genteste mod det nye target. (2) I src/commands/delivery-github.ts forespørges pullRequest.reviewRequests slet ikke (så afventende review-anmodninger overses, når reviewDecision allerede er APPROVED), historiske CHANGES_REQUESTED-noder i pullRequest.reviews afvises selv når samme reviewer efterfølgende har godkendt (GitHub omskriver ikke tidligere review-noder til DISMISSED), og kun mergeQueueEntry===null kontrolleres frem for om destinationen kræver en ikke-understøttet mergeQueue før kø-indplacering. (3) Fuld historik (full ancestry) håndhæves ikke mod shallow clones/grafts (fx git rev-parse --is-shallow-repository). (4) Testdækningen mangler helt kørsel af provider='github' gennem refs(), prepare() og coordinateMerge() (inspect() videresender ikke en injicerbar Reader til githubStatus, og testen for blokering uden dual-CAS verificerer kun den fastkodede egenskab githubStatus().atomic===false uden at kalde coordinateMerge()), ligesom paginering af reviews og check-contexts, reelle pending CheckRun/StatusContext-tilstande, forkert baseRefName på GitHub, shallow repos og target-opdateringer med uvedkommende .wdd-filer ikke testes.",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "1e347e152d532760c2c0fbfedbda681787fae3bee597f26de60a49e80c36ad5c"
+      },
+      {
+        "round": 1,
+        "phase": "gold",
+        "commit": "c0f096c0efca0aa9079f2f41deacd58e95d3972c",
+        "reviewer": "carbon",
+        "reason": "Afvist ved Gold (runde 1), da indsigelse (1) fra runde 0 kun er delvist løst og fortsat giver både implementeringsfejl og manglende testdækning: (1) I src/commands/delivery-integration.ts (linje 89-101) sammenligner prepare() stadig source direkte med merge-træet via 'git diff --name-only --no-renames source tree -- ...paths' over samtlige filer og tests i plan.wards, alle stier i delivered, '.wdd/config.json' samt '.wdd/epics/<epic>.md', '.wdd/epics/<epic>.review.json', '.wdd/wards/<epic>' og '.wdd/reviews/<epic>'. Da git merge-tree --write-tree target source allerede afviser enhver reel merge-konflikt, udtrykker diff(source, tree) i et konfliktfrit 3-vejs-merge udelukkende targets egne ændringer siden merge-base. Dermed afviser prepare() fortsat gyldige, ikke-konfliktende target-opdateringer med 'accepted delivery changed, renew acceptance' i stedet for at genbygge og genteste merge-træet uden fornyet accept: (a) ved en correction mod epic (source='fix', target='epic'), så snart epic har fået en ikke-konfliktende opdatering i en anden ward-fil/test fra plan.wards eller under .wdd/wards/<epic>, .wdd/reviews/<epic> eller .wdd/epics/<epic>.md (eksplicit påpeget i runde 0), (b) ved levering mod main, hvis main har opdateret .wdd/config.json efter forgrening (selvom inspect() netop indlæser trusted politik fra target:.wdd/config.json), og (c) ved ethvert rent, konfliktfrit 3-vejs-merge hvor target har ændret ikke-overlappende linjer i en fil i delivered/plan.wards eller en uberørt fil i plan.wards, i modstrid med kravet om kun at kræve fornyet accept ved konflikter, der kræver redigering af den accepterede leverance. (2) Testsuiten tester kun target-opdateringer til 'target-only' og '.wdd/unrelated.md' og mangler fortsat tests for ikke-konfliktende target-opdateringer på epic under en correction (anden ward-sti og epic-.wdd-metadata), target-opdatering af .wdd/config.json på main samt konfliktfrit 3-vejs-merge i en delt fil.",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "992dc28a794cad73f6548590732e027daeb3c4d1a33ecc14656f85665c6ab633"
+      }
+    ]
+  }
+}

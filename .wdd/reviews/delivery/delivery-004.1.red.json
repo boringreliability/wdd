@@ -1,0 +1,40 @@
+{
+  "id": "delivery-004",
+  "phase": "red",
+  "round": 1,
+  "commit": "911cace7c3f14b4f9f5aa16d8b914a5315d807f4",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T16:20:58.727Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "test",
+        "delivery-004"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":2,\"failed\":2,\"skipped\":0,\"detail\":\"RED_DELIVERY_RECOVERY verified merge lost on main must persist a project block even for an unrelated correction, interrupted unmerged intent must allow freshly accepted source through the gate\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nverified merge lost on main must persist a project block even for an unrelated correction RED_DELIVERY_RECOVERY verified main loss not persisted across targets\n+ actual - expected\n\n+ 'verified'\n- 'blocked'\n\ninterrupted unmerged intent must allow freshly accepted source through the gate RED_DELIVERY_RECOVERY fresh verified source is permanently blocked\n"
+    }
+  ],
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "gold",
+        "commit": "d1f496583089703cc25d40a66b9f0d29ef8410c9",
+        "reviewer": "carbon",
+        "reason": "Afvist i Gold på grund af implementeringsfejl i recovery- og blokeringslogikken samt manglende testdækning af krævede fejlscenarier: (1) Manglende ejer-styret recovery ('explicit owner-directed recovery with verified corrected state'): I src/commands/delivery.ts (linje 73-76) kan phase='blocked' kun ophæves via action='recheck' med same(input,state), som genkører post(state,state.actual) mod det uforanderlige commit state.actual. Ved reelle, ikke-transiente post-merge-fejl eller et eksternt merge med afvigende træ/forældre må historikken ikke omskrives, og 'recheck' mod samme state.actual vil fejle permanent uden nogen mekanisme til eksplicit ejer-styret recovery med verificeret korrigeret tilstand. (2) Permanent deadlock når source ændres efter pre-submit-crash: I src/commands/delivery.ts (linje 78-84 og 101) kaster resume 'pending source changed, renew acceptance', hvis source-ref flytter sig mens et bevist umerget forsøg står i phase='intent', men en fornyet accept ændrer grant/accepted og afvises af same(input,state) (linje 12-15, 79) samt linje 101, mens både 'run' og 'recheck' også afvises, hvilket låser journalen permanent. (3) Manglende persistering af projekt-dækkende blokering samt hul for tabt historik på tværs af targets: Når reconcile() fejler ved omskrevet target-historik, ukendt integration eller tvetydig historik, eller når et tidligere verificeret merge mangler i target-historikken (src/commands/delivery.ts linje 19-31, 88-99), kastes fejl uden at persistere phase='blocked' med berørt commit, diagnostik og recovery-sti i journalen. Ydermere returnerer load() i src/commands/delivery-state.ts (linje 27-41) kun det allerseneste state-event, og linje 95-99 validerer kun state.actual hvis state.accepted.grant.target===grant.target; omskrives main efter et verificeret merge, blokeres en correction mod en epic-branch ikke, og når den gennemføres, overskrives seneste state så det tabte merge på main glemmes ved efterfølgende leveringer til main. (4) Utilstrækkelig testdækning: Ingen test i src/delivery-recovery-*.test.ts udfører efterfølgende leveringsforsøg efter en verificeret levering eller efter verificeret recovery ('subsequent delivery attempts' og 'safe resumption after a verified recovery'), hvorfor linje 95-99 aldrig eksekveres. Der mangler desuden tests for ejer-styret recovery, persisteret 'blocked'-tilstand ved omskrevet historik og eksternt merge med forkert træ/forældre/evidens, genoptagelse fra persisteret phase='merged' samt crash under 'recheck', og verifikation af at hemmeligheder ikke lækkes i journal eller logs.",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "ac1b7b2bb6c1f9e6e7134c463ae5c6e0bc914cc1589102cd13d8661e6d41fe93"
+      }
+    ]
+  }
+}

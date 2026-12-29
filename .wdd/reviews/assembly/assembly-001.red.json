@@ -1,0 +1,24 @@
+{
+  "id": "assembly-001",
+  "phase": "red",
+  "round": 0,
+  "commit": "78bce8c37fae4b4f799fe6be5cdf2399409d2901",
+  "mandate": "f92c16bb852a41329bfd473e40633d8ebfdcb753cce00f128892acb0fea519be",
+  "time": "2026-12-28T20:46:39.171Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/assembly-check.mjs",
+        "test",
+        "assembly-001"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":1,\"failed\":1,\"skipped\":0,\"detail\":\"RED_ASSEMBLY reject committed src/cli.ts drift even when both accepted review directories still match\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\nreject committed src/cli.ts drift even when both accepted review directories still match RED_ASSEMBLY unauthorized committed product edit accepted\n\n0 !== 1\n\n"
+    }
+  ]
+}

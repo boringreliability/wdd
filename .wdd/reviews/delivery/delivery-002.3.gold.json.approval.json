@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "carbon",
+  "note": "Implementeringen i src/commands/delivery-acceptance.ts og src/commands/review.ts opfylder alle krav i specifikationen samt samtlige tidligere indvendinger fra Red runde 0, Gold runde 1 og red_invalidated-korrektionen i runde 2. verifyDelivery binder frigivelsen til det accepterede integrationscommit og dets Git-tree, mandat- og rapportdigests, repository, epic, target og policy, verificerer mod committede blob-OIDs og det eksakte HEAD uden replace-refs, shallow-historik eller ucommittet/ignoreret .wdd-tilstand, og tillader kun den verificerede integrationsrapport samt tilhørende signatur eller recorded kvittering (mode 100644) i accept-committet. Historisk uforanderlighed håndhæves på tværs af hele commit- og merge-historikken via git log --full-history --diff-merges=separate --no-renames --diff-filter=DMT over rapporter og kvitteringer, og integrationFiles muliggør fornyet integration og ejerbeslutning på samme epic uden at overskrive tidligere accepteret evidens, mens legacy-evidens fortsat kan verificeres uden merge-autoritet. Scope er strengt overholdt, og positiv, negativ (inkl. både signed og recorded mixed-mode samt gendannet historisk mutation), smoke- og regressions-evidens (4/7/2/279 beståede tests, 0 skipped) er reel og dækkende.",
+  "commit": "6b34e6594a99b3d862ff7f41f68814b05e1506ee",
+  "evidence": "db6dd2dbecae16339ebc3dff5030af41254632676e0fdfe06fc936140a744756",
+  "subject": "delivery-002.3.gold.json",
+  "time": "2026-12-28T15:14:07.881Z"
+}

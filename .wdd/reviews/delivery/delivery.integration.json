@@ -1,0 +1,23 @@
+{
+  "id": "delivery",
+  "phase": "integration",
+  "round": 0,
+  "commit": "ed89eee426f7adea95f53737431c283d949e6912",
+  "mandate": "0d59506e70d1dd38463f44da2bb32dfff2c20f96b37de1bd3268087001a565e3",
+  "time": "2026-12-28T18:10:20.908Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "integration",
+      "argv": [
+        "node",
+        ".wdd/delivery-check.mjs",
+        "integration"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":332,\"failed\":0,\"skipped\":0,\"detail\":\"integration 332 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ]
+}

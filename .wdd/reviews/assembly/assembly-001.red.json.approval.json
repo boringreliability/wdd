@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "opus",
+  "note": "Red er gyldig. Baseline kører den faktiske `git diff --exit-code` af begge review-mapper mod de accepterede revisioner (fb450a4 og af8ae73) i en isoleret klon. Den positive kontrol på uændret indhold består. Den negative test committer en reel ændring i src/cli.ts, bekræfter med `git diff --name-status` og en ren status, at kun denne fil er ændret, og fejler derefter på adfærdsassertionen RED_ASSEMBLY, fordi baseline returnerer 0, hvor 1 kræves. Evidensen (exit 1, 1 bestået, 1 fejlet, 0 sprunget over) stemmer med dette. Git-fejl, timeouts og manglende filer kaster andre fejl uden markøren og kan derfor ikke give et falsk Red. Når verify.mjs findes, bruges de samme fixtures og assertions mod den, og en afvisning skal nævne src/cli.ts. Baseline bruges kun, når verifieren mangler, og verify() i negative- og smoke-testene har ingen fallback. De 16 negative tests dækker manglende og ændrede receipts, forfalsket actor, filmode, ændringer uden for scope, redigering med efterfølgende gendannelse, staged og unstaged drift, forkert forældrerækkefølge og ancestry samt vildledende miljøvariabler, og de kontrollerer den relevante fejlårsag. Smoke-testen binder head, tree, source og antallene 29 og 4 til det rigtige checkout. Diffen indeholder kun de tre deklarerede testfiler og ingen implementering. Ved Gold skal negative, smoke og regression dokumenteres med faktiske kørsler, da Red-evidensen kun omfatter test-checket.",
+  "commit": "78bce8c37fae4b4f799fe6be5cdf2399409d2901",
+  "evidence": "089c249e3a1e9c6b4bbf83d8d7ec3eede6e22944c941c9e0e3e28d2693ef712e",
+  "subject": "assembly-001.red.json",
+  "time": "2026-12-28T20:47:27.767Z"
+}
