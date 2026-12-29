@@ -1,0 +1,9 @@
+{
+  "mode": "recorded",
+  "actor": "opus",
+  "note": "Red-fasen er opfyldt. test.test.mjs beviser først den ordnede forældrerækkefølge (9776dae, c01e024) og træ-lighed med 83991346 for både c01e024 og f01412c, og kører derefter verifieren mod begge. Den accepterede tip består, mens det ægte PR #3-merge fejler. RED_LINEAGE udløses kun, når id er præcis f01412c, exit er 1, stdout er tom, og stderr er nøjagtigt 'unexpected parent in assembly lineage'. Setup-fejl, manglende objekter, procesfejl og timeouts kan derfor ikke tælle som Red. Det registrerede resultat (exit 1, 1 bestået, 1 fejlet, 0 skipped) stemmer med testfilens to tests og den tilsigtede fejl. De 16 negative tests dækker ombyttede, manglende, ekstra og substituerede forældre, et andet merge med identisk indhold, ændret træ, ændret receipt og mode, skjulte edits/reverts, runner og plan, uautoriseret fil, staged og dirty input samt en ikke-accepteret rettelse, med krav om specifikke fejlårsager. De 8 smoke-tests simulerer den fremtidige levering i en disposable klon med positiv kontrol og syv isolerede fejl. Diffen rører kun de tre deklarerede testfiler, og verifieren er uændret. Til Gold: negative- og smoke-testene er endnu ikke vist kørt og skal dokumenteres grønne sammen med de 376 oprindelige tests. Gold skal også vise, at assembly-accepten er bundet til daa87dcb, at alle 39 receipts er bevaret, og at en substitueret anden forælder samt ombyttede eller ekstra forældre i leverings-merget afvises, da disse tilfælde ikke har egne tests her.",
+  "commit": "f37a2a1ab9ff5132f4aa14a6d8109036aa713979",
+  "evidence": "62fde4555b20b6e3a0245889e7f6d83644f87c9adc61764cc38c1b0ef4af40bd",
+  "subject": "lineage-001.red.json",
+  "time": "2026-12-29T20:19:52.770Z"
+}

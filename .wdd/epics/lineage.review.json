@@ -1,0 +1,68 @@
+{
+  "approval": {
+    "mode": "recorded",
+    "owner": "dennis",
+    "reviewers": {
+      "opus": [
+        "node",
+        ".wdd/lineage-review.mjs",
+        "opus"
+      ],
+      "carbon": [
+        "node",
+        ".wdd/lineage-review.mjs",
+        "carbon"
+      ]
+    }
+  },
+  "integration": [
+    "node",
+    ".wdd/lineage-check.mjs",
+    "integration"
+  ],
+  "wards": {
+    "lineage-001": {
+      "author": "codex",
+      "red": "opus",
+      "gold": "carbon",
+      "files": [
+        "tools/assembly/verify.mjs"
+      ],
+      "tests": [
+        "tools/lineage/test.test.mjs",
+        "tools/lineage/negative.test.mjs",
+        "tools/lineage/smoke.test.mjs"
+      ],
+      "failure": "RED_LINEAGE",
+      "checks": {
+        "test": [
+          "node",
+          ".wdd/lineage-check.mjs",
+          "test",
+          "lineage-001"
+        ],
+        "negative": [
+          "node",
+          ".wdd/lineage-check.mjs",
+          "negative",
+          "lineage-001"
+        ],
+        "smoke": [
+          "node",
+          ".wdd/lineage-check.mjs",
+          "smoke",
+          "lineage-001"
+        ],
+        "regression": [
+          "node",
+          ".wdd/lineage-check.mjs",
+          "regression",
+          "lineage-001"
+        ]
+      },
+      "retry": {
+        "coverageTarget": "base"
+      }
+    }
+  }
+}

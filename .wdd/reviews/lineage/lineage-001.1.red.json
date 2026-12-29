@@ -1,0 +1,40 @@
+{
+  "id": "lineage-001",
+  "phase": "red",
+  "round": 1,
+  "commit": "c9f24296d63355e9672dd010d18f305728918647",
+  "mandate": "8af14f316cb32a2470c1a10ba4924aecc7b16ea849f1391c4b45aa434f1c8b9e",
+  "time": "2026-12-29T20:39:26.086Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/lineage-check.mjs",
+        "test",
+        "lineage-001"
+      ],
+      "exit": 1,
+      "stdout": "{\"passed\":2,\"failed\":1,\"skipped\":0,\"detail\":\"RED_LINEAGE diagnose PR #3 with the unaccepted integration as second parent\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\ndiagnose PR #3 with the unaccepted integration as second parent RED_LINEAGE substituted approval misdiagnosed as a linear ancestry failure\n"
+    }
+  ],
+  "retry": {
+    "history": [
+      {
+        "round": 0,
+        "phase": "gold",
+        "commit": "a66b9d061201b39e07859f9a58ecb94d5a14e3e1",
+        "reviewer": "carbon",
+        "reason": "1) Defekt og efter levering vakuøs negativ test i tools/lineage/negative.test.mjs ('reject an unaccepted correction even with exact content') samt sammenblandet fejlårsag i tools/assembly/verify.mjs: Testen bruger f.head som uaccepteret korrektion i stedet for en stabil disponibel commit uden accept-parret. Som indrømmet i kommentaren i verify.mjs fejler testen (15/16) på selve den accepterede lineage-tip, hvor [main, tip] er den gyldige leverings-merge, og efter levering på main bliver testen vakuøs, fordi f.head da allerede er en accepteret 2-forældres merge med rapport og kvittering, som verify.mjs kunstigt afviser under 'missing lineage acceptance' via parents(second).split(' ').length === 1. 2) Overfitting af PR #3-mergevagten i tools/assembly/verify.mjs og manglende negativ kontrol for ikke-godkendt anden forælder: negative.test.mjs tester kun udskiftet første forælder ([source, accepted]), ikke udskiftet anden forælder som f.eks. den ikke-godkendte assembly-revision [base, 'daa87dcb81302526f3e86d6ae31ff738f2fd0027'] med samme træ; betingelsen !ancestors.has(assembly) && parents(head) !== base lader en sådan 2-forældres merge passere uden 'unrecognized assembly merge' og falde tilbage til den gamle fejl 'unexpected parent in assembly lineage'. 3) Defekt retry-tilstandsmaskine i checkEdges/verifyAcceptance og huller i tools/lineage/smoke.test.mjs: Ved gold -> red-retry afviser checkEdges enhver tilbageførsel af tools/assembly/verify.mjs under status 'red' ('unauthorized historical change: tools/assembly/verify.mjs'), selvom tilbageførsel kræves for at genskabe RED_LINEAGE efter a66b9d0, og ved gold-retry uden ny Red fejler både runde-tjekket ('invalid lineage round') og opslaget af lineage-001.<round>.red.json. Endelig mangler smoke.test.mjs negative kontroller for manipuleret lineage-evidens (altered evidence), forkert integration revision samt retry-forløb (review_round > 0).",
+        "categories": [
+          "implementation_defect",
+          "insufficient_coverage"
+        ],
+        "digest": "b8c4970e0e3d8de93e89dcccb905e952c7c5cfbc7f1f8b3ecfa4f7fc80153e62"
+      }
+    ]
+  }
+}

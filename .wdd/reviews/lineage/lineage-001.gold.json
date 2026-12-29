@@ -1,0 +1,61 @@
+{
+  "id": "lineage-001",
+  "phase": "gold",
+  "round": 0,
+  "commit": "a66b9d061201b39e07859f9a58ecb94d5a14e3e1",
+  "mandate": "8af14f316cb32a2470c1a10ba4924aecc7b16ea849f1391c4b45aa434f1c8b9e",
+  "time": "2026-12-29T20:25:28.525Z",
+  "node": "v24.24.0",
+  "platform": "darwin-arm64",
+  "checks": [
+    {
+      "name": "test",
+      "argv": [
+        "node",
+        ".wdd/lineage-check.mjs",
+        "test",
+        "lineage-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":2,\"failed\":0,\"skipped\":0,\"detail\":\"test 2 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "negative",
+      "argv": [
+        "node",
+        ".wdd/lineage-check.mjs",
+        "negative",
+        "lineage-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":16,\"failed\":0,\"skipped\":0,\"detail\":\"negative 16 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "smoke",
+      "argv": [
+        "node",
+        ".wdd/lineage-check.mjs",
+        "smoke",
+        "lineage-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":8,\"failed\":0,\"skipped\":0,\"detail\":\"smoke 8 tests\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    },
+    {
+      "name": "regression",
+      "argv": [
+        "node",
+        ".wdd/lineage-check.mjs",
+        "regression",
+        "lineage-001"
+      ],
+      "exit": 0,
+      "stdout": "{\"passed\":402,\"failed\":0,\"skipped\":0,\"detail\":\"regression 402 tests head=a66b9d061201b39e07859f9a58ecb94d5a14e3e1 tree=bbd8858825d42afa771555d31521105d456fcc66 original=376\"}\n",
+      "stderr": "\n> @boringreliability/wdd@0.4.0 build\n> tsc\n\n"
+    }
+  ],
+  "red": "62fde4555b20b6e3a0245889e7f6d83644f87c9adc61764cc38c1b0ef4af40bd"
+}
