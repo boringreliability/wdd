@@ -3,11 +3,11 @@ ward: 1
 name: "Verify exact assembly merge ancestry without losing evidence checks"
 epic: "lineage"
 review_mode: "delegated"
-status: "gold"
+status: "complete"
 dependencies: []
 layer: "typescript"
 estimated_tests: 12
-completed: null
+completed: "2026-12-29"
 review_round: 1
 ---
 
